@@ -1,6 +1,7 @@
 ---
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import CoverArt from '../../components/CoverArt.astro';
 import { publishedPosts, formatDate, readingMinutes } from '../../lib/site';
 
 export async function getStaticPaths() {
@@ -8,48 +9,69 @@ export async function getStaticPaths() {
   return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
 }
 const { post } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
 const { title, description, date, updated, tags } = post.data;
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const iso = (d: Date) => d.toISOString().slice(0, 10);
 ---
-<Base title={title} description={description} type="article" published={date}>
-  <article class="post">
-    <header class="post-header">
+<Base title={title} description={description} type="article" published={date} wide>
+  <div class="progress" aria-hidden="true"><span></span></div>
+  <header class="post-hero">
+    <div class="post-hero-art"><CoverArt seed={post.id} /></div>
+    <div class="post-hero-text">
       <h1>{title}</h1>
-      <p class="meta">
-        <time datetime={date.toISOString()}>{formatDate(date)}</time>
-        {updated && <> · updated <time datetime={updated.toISOString()}>{formatDate(updated)}</time></>}
-        · {readingMinutes(post.body)} min read
-      </p>
-      {tags.length > 0 && <ul class="tags">{tags.map((t) => <li>{t}</li>)}</ul>}
-    </header>
-    <div class="prose">
-      <Content />
+      <p class="post-desc">{description}</p>
+      <div class="token" aria-label="Post details">
+        <span><b>iat</b> <time datetime={date.toISOString()}>{formatDate(date)}</time></span>
+        {updated && <span><b>upd</b> <time datetime={updated.toISOString()}>{iso(updated)}</time></span>}
+        <span><b>ttl</b> {readingMinutes(post.body)} min read</span>
+        {tags.length > 0 && <span><b>scope</b> {tags.join(' ')}</span>}
+        <span class="ok">✓ verified</span>
+      </div>
     </div>
-  </article>
+  </header>
+
+  <div class="post-layout">
+    <article class="prose">
+      <Content />
+      <p class="end-mark" aria-hidden="true">◆ ◆ ◆</p>
+    </article>
+    {toc.length > 2 && (
+      <aside class="toc" aria-label="Contents">
+        <p class="toc-title">// contents</p>
+        <ol>
+          {toc.map((h) => (
+            <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>
+          ))}
+        </ol>
+      </aside>
+    )}
+  </div>
+
   <script>
-    // Copy buttons on code blocks, and anchor links on section headings.
+    // Copy buttons + language labels on code blocks, heading anchors, scrollable tables,
+    // reading progress and the current section in the contents list.
     document.querySelectorAll<HTMLPreElement>('.prose pre').forEach((pre) => {
       const wrap = document.createElement('div');
       wrap.className = 'code-wrap';
       pre.replaceWith(wrap);
-      wrap.appendChild(pre);
+      const bar = document.createElement('div');
+      bar.className = 'code-bar';
       const lang = pre.dataset.language;
-      if (lang && !['text', 'plaintext'].includes(lang)) {
-        const label = document.createElement('span');
-        label.className = 'code-lang';
-        label.textContent = lang;
-        wrap.appendChild(label);
-      }
+      const label = document.createElement('span');
+      label.textContent = lang && !['plaintext'].includes(lang) ? lang : 'text';
+      bar.appendChild(label);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'copy';
-      btn.textContent = 'Copy';
+      btn.textContent = 'copy';
       btn.addEventListener('click', async () => {
         await navigator.clipboard.writeText(pre.innerText);
-        btn.textContent = 'Copied';
-        setTimeout(() => (btn.textContent = 'Copy'), 1500);
+        btn.textContent = 'copied ✓';
+        setTimeout(() => (btn.textContent = 'copy'), 1500);
       });
-      wrap.appendChild(btn);
+      bar.appendChild(btn);
+      wrap.append(bar, pre);
     });
     document.querySelectorAll<HTMLElement>('.prose h2[id], .prose h3[id]').forEach((h) => {
       const a = document.createElement('a');
@@ -65,5 +87,19 @@ const { title, description, date, updated, tags } = post.data;
       t.replaceWith(s);
       s.appendChild(t);
     });
+    const bar = document.querySelector<HTMLElement>('.progress span');
+    const links = new Map(
+      [...document.querySelectorAll<HTMLAnchorElement>('.toc a')].map((a) => [a.hash.slice(1), a]),
+    );
+    const heads = [...document.querySelectorAll<HTMLElement>('.prose h2[id], .prose h3[id]')];
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      if (bar) bar.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+      let current = heads[0];
+      for (const h of heads) if (h.getBoundingClientRect().top < 140) current = h;
+      links.forEach((a, id) => a.classList.toggle('active', id === current?.id));
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
   </script>
 </Base>

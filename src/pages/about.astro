@@ -3,19 +3,18 @@ import Base from '../layouts/Base.astro';
 import { SITE } from '../lib/site';
 ---
 <Base title="About" description={`About ${SITE.title}`}>
-  <article class="post">
-    <header class="post-header"><h1>About</h1></header>
-    <div class="prose">
-      <p>
-        <strong>{SITE.title}</strong> is a notebook on identity security: how people, machines and AI agents prove who
-        they are, and what the systems that check those claims actually verify. Posts start from the protocol and the
-        packets, and most come out of a lab I built to see it work.
-      </p>
-      <p>
-        I'm {SITE.author}, and I work in identity security. {SITE.disclaimer} Product names appear when they're the
-        clearest way to show how something works, not as recommendations.
-      </p>
-      <p>New posts are in the <a href="/rss.xml">RSS feed</a>.</p>
-    </div>
+  <article class="page prose">
+    <p class="eyebrow">// about</p>
+    <h1>About</h1>
+    <p>
+      <strong>{SITE.title}</strong> is a notebook on identity security: how people, machines and AI agents prove who
+      they are, and what the systems that check those claims actually verify. Posts start from the protocol and the
+      packets, and most come out of a lab I built to see it work.
+    </p>
+    <p>
+      I'm {SITE.author}, and I work in identity security. {SITE.disclaimer} Product names appear when they're the
+      clearest way to show how something works, not as recommendations.
+    </p>
+    <p>New posts are in the <a href="/rss.xml">RSS feed</a>.</p>
   </article>
 </Base>

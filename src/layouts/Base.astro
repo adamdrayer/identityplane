@@ -1,5 +1,9 @@
 ---
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/space-grotesk';
 import '../styles/global.css';
+import Logo from '../components/Logo.astro';
 import { SITE } from '../lib/site';
 
 interface Props {
@@ -7,14 +11,16 @@ interface Props {
   description?: string;
   type?: 'website' | 'article';
   published?: Date;
+  wide?: boolean;
 }
-const { title, description = SITE.description, type = 'website', published } = Astro.props;
+const { title, description = SITE.description, type = 'website', published, wide = false } = Astro.props;
 const fullTitle = title ? `${title} · ${SITE.title}` : `${SITE.title}: ${SITE.tagline}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const year = new Date().getUTCFullYear();
+const path = Astro.url.pathname;
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -24,7 +30,7 @@ const year = new Date().getUTCFullYear();
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="alternate" type="application/rss+xml" title={SITE.title} href="/rss.xml" />
     <link rel="sitemap" href="/sitemap-index.xml" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0a0e13" />
     <meta property="og:site_name" content={SITE.title} />
     <meta property="og:title" content={title ?? SITE.title} />
     <meta property="og:description" content={description} />
@@ -32,30 +38,47 @@ const year = new Date().getUTCFullYear();
     <meta property="og:url" content={canonical} />
     {published && <meta property="article:published_time" content={published.toISOString()} />}
     <meta name="twitter:card" content="summary" />
+    <script is:inline>
+      // Dark by default; a saved choice wins. Runs before paint, so no flash.
+      const t = localStorage.getItem('theme');
+      if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    </script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
+    <div class="grid-bg" aria-hidden="true"></div>
     <header class="site-header">
-      <div class="wrap">
-        <a class="brand" href="/">
-          <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20 16 26 28 20 16 14Z" /><path class="top" d="M4 12 16 18 28 12 16 6Z" /></svg>
-          <span class="brand-text"><span class="name">The Identity Plane</span><span class="tag">Verified Claims</span></span>
+      <div class="shell">
+        <a class="brand" href="/" aria-label={`${SITE.title} home`}>
+          <Logo />
+          <span class="brand-text"><span class="name">The Identity Plane</span><span class="tag">// verified claims</span></span>
         </a>
         <nav>
-          <a href="/">Posts</a>
-          <a href="/about/">About</a>
+          <a href="/" aria-current={path === '/' ? 'page' : undefined}>Posts</a>
+          <a href="/about/" aria-current={path.startsWith('/about') ? 'page' : undefined}>About</a>
           <a href="/rss.xml">RSS</a>
+          <button class="theme-toggle" type="button" aria-label="Switch light or dark theme">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="5" /><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>
+          </button>
         </nav>
       </div>
     </header>
-    <main id="main" class="wrap">
+    <main id="main" class:list={['shell', { wide }]}>
       <slot />
     </main>
     <footer class="site-footer">
-      <div class="wrap">
+      <div class="shell">
+        <div class="foot-brand"><Logo size={22} /> <span>The Identity Plane</span></div>
         <p>© {year} {SITE.author}. {SITE.disclaimer}</p>
-        <p><a href="/rss.xml">RSS feed</a></p>
+        <p class="foot-links"><a href="/rss.xml">RSS</a> · <a href="/sitemap-index.xml">Sitemap</a></p>
       </div>
     </footer>
+    <script>
+      document.querySelector('.theme-toggle')?.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        localStorage.setItem('theme', next);
+      });
+    </script>
   </body>
 </html>
