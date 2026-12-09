@@ -2,7 +2,7 @@
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import CoverArt from '../../components/CoverArt.astro';
-import { publishedPosts, formatDate, readingMinutes } from '../../lib/site';
+import { SITE, publishedPosts, formatDate, readingMinutes } from '../../lib/site';
 
 export async function getStaticPaths() {
   const posts = await publishedPosts();
@@ -28,29 +28,29 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
         {tags.length > 0 && <span><b>scope</b> {tags.join(' ')}</span>}
         <span class="ok">✓ verified</span>
       </div>
+      <p class="byline">By <b>{SITE.author}</b>, Principal Solutions Engineer at Okta. Personal views, not reviewed or endorsed by Okta.</p>
     </div>
   </header>
 
   <div class="post-layout">
-    <article class="prose">
-      <Content />
-      <p class="end-mark" aria-hidden="true">◆ ◆ ◆</p>
-    </article>
     {toc.length > 2 && (
-      <aside class="toc" aria-label="Contents">
-        <p class="toc-title">// contents</p>
+      <nav class="toc" aria-label="Contents">
+        <p class="toc-title">Contents</p>
         <ol>
           {toc.map((h) => (
             <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>
           ))}
         </ol>
-      </aside>
+      </nav>
     )}
+    <article class="prose">
+      <Content />
+    </article>
   </div>
 
   <script>
     // Copy buttons + language labels on code blocks, heading anchors, scrollable tables,
-    // reading progress and the current section in the contents list.
+    // and reading progress.
     document.querySelectorAll<HTMLPreElement>('.prose pre').forEach((pre) => {
       const wrap = document.createElement('div');
       wrap.className = 'code-wrap';
@@ -88,16 +88,9 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
       s.appendChild(t);
     });
     const bar = document.querySelector<HTMLElement>('.progress span');
-    const links = new Map(
-      [...document.querySelectorAll<HTMLAnchorElement>('.toc a')].map((a) => [a.hash.slice(1), a]),
-    );
-    const heads = [...document.querySelectorAll<HTMLElement>('.prose h2[id], .prose h3[id]')];
     const onScroll = () => {
       const max = document.documentElement.scrollHeight - innerHeight;
       if (bar) bar.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
-      let current = heads[0];
-      for (const h of heads) if (h.getBoundingClientRect().top < 140) current = h;
-      links.forEach((a, id) => a.classList.toggle('active', id === current?.id));
     };
     addEventListener('scroll', onScroll, { passive: true });
     onScroll();

@@ -51,9 +51,9 @@ const path = Astro.url.pathname;
       <div class="shell">
         <a class="brand" href="/" aria-label={`${SITE.title} home`}>
           <Logo />
-          <span class="brand-text"><span class="name">The Identity Plane</span><span class="tag">// verified claims</span></span>
+          <span class="brand-text"><span class="name">The Identity Plane</span><span class="tag">// "verified claims"</span></span>
         </a>
-        <nav>
+        <nav class="site-nav">
           <a href="/" aria-current={path === '/' ? 'page' : undefined}>Posts</a>
           <a href="/about/" aria-current={path.startsWith('/about') ? 'page' : undefined}>About</a>
           <a href="/rss.xml">RSS</a>
@@ -69,7 +69,8 @@ const path = Astro.url.pathname;
     <footer class="site-footer">
       <div class="shell">
         <div class="foot-brand"><Logo size={22} /> <span>The Identity Plane</span></div>
-        <p>© {year} {SITE.author}. {SITE.disclaimer}</p>
+        <p class="disclosure"><b>Disclosure:</b> {SITE.disclosure}</p>
+        <p>© {year} {SITE.author}.</p>
         <p class="foot-links"><a href="/rss.xml">RSS</a> · <a href="/sitemap-index.xml">Sitemap</a></p>
       </div>
     </footer>

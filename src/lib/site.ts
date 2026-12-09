@@ -2,10 +2,10 @@ import { getCollection } from 'astro:content';
 
 export const SITE = {
   title: 'The Identity Plane',
-  tagline: 'Verified Claims',
-  description: 'Notes on identity security: human, machine and AI-agent identity, written from the protocol up.',
+  tagline: '"Verified Claims"',
+  description: 'Notes on identity security - human, machine and AI-agent identity, written from the protocol up.',
   author: 'Adam Drayer',
-  disclaimer: 'Personal views only. Nothing here is written on behalf of, or endorsed by, any employer.',
+  disclosure: 'I am a Principal Solutions Engineer at Okta. This is my personal blog: the views here are my own and are not reviewed or endorsed by Okta.',
 };
 
 export async function publishedPosts() {
