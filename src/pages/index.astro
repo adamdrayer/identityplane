@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+import CoverArt from '../components/CoverArt.astro';
+import { SITE, publishedPosts, formatDate, readingMinutes } from '../lib/site';
+const posts = await publishedPosts();
+---
+<Base wide>
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">// "verified claims"</p>
+      <h1>The Identity<br /><span class="accent">Plane</span></h1>
+      <p class="lede">{SITE.description}</p>
+    </div>
+    <pre class="claims" aria-label="What this blog covers"><span class="c">// decoded payload</span>
+{'{'}
+  <span class="k">"iss"</span>: <span class="s">"https://identityplane.dev"</span>,
+  <span class="k">"sub"</span>: [<span class="s">"human"</span>, <span class="s">"machine"</span>, <span class="s">"agent"</span>],
+  <span class="k">"scope"</span>: <span class="s">"authn authz attestation"</span>,
+  <span class="k">"method"</span>: <span class="s">"protocol-first"</span>,
+  <span class="k">"iat"</span>: <span class="n">{Math.floor(Date.now() / 1000)}</span>
+{'}'}
+<span class="ok">✓ signature verified</span></pre>
+  </section>
+
+  <h2 class="section-label">Latest</h2>
+  <ol class="cards">
+    {posts.map((p, i) => (
+      <li class:list={['card', { featured: i === 0 }]}>
+        <a href={`/posts/${p.id}/`}>
+          <div class="card-art"><CoverArt seed={p.id} /></div>
+          <div class="card-body">
+            <p class="card-meta">
+              <time datetime={p.data.date.toISOString()}>{formatDate(p.data.date)}</time>
+              <span>{readingMinutes(p.body)} min read</span>
+            </p>
+            <h3>{p.data.title}</h3>
+            <p class="card-desc">{p.data.description}</p>
+            {p.data.tags.length > 0 && <ul class="tags">{p.data.tags.map((t) => <li>{t}</li>)}</ul>}
+          </div>
+        </a>
+      </li>
+    ))}
+  </ol>
+</Base>

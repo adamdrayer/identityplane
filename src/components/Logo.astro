@@ -1,0 +1,10 @@
+---
+// Three stacked planes: human, machine, agent. They separate slightly on hover.
+interface Props { size?: number }
+const { size = 34 } = Astro.props;
+---
+<svg class="logo" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
+  <path class="p3" d="M4 27 20 35 36 27 20 19Z" />
+  <path class="p2" d="M4 20 20 28 36 20 20 12Z" />
+  <path class="p1" d="M4 13 20 21 36 13 20 5Z" />
+</svg>

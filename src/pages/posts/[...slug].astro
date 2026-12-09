@@ -1,0 +1,98 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import CoverArt from '../../components/CoverArt.astro';
+import { SITE, publishedPosts, formatDate, readingMinutes } from '../../lib/site';
+
+export async function getStaticPaths() {
+  const posts = await publishedPosts();
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+const { post } = Astro.props;
+const { Content, headings } = await render(post);
+const { title, description, date, updated, tags } = post.data;
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+---
+<Base title={title} description={description} type="article" published={date} wide>
+  <div class="progress" aria-hidden="true"><span></span></div>
+  <header class="post-hero">
+    <div class="post-hero-art"><CoverArt seed={post.id} /></div>
+    <div class="post-hero-text">
+      <h1>{title}</h1>
+      <p class="post-desc">{description}</p>
+      <div class="token" aria-label="Post details">
+        <span><b>iat</b> <time datetime={date.toISOString()}>{formatDate(date)}</time></span>
+        {updated && <span><b>upd</b> <time datetime={updated.toISOString()}>{iso(updated)}</time></span>}
+        <span><b>ttl</b> {readingMinutes(post.body)} min read</span>
+        {tags.length > 0 && <span><b>scope</b> {tags.join(' ')}</span>}
+        <span class="ok">✓ verified</span>
+      </div>
+      <p class="byline">By <b>{SITE.author}</b>, Principal Solutions Engineer at Okta. Personal views, not reviewed or endorsed by Okta.</p>
+    </div>
+  </header>
+
+  <div class="post-layout">
+    {toc.length > 2 && (
+      <nav class="toc" aria-label="Contents">
+        <p class="toc-title">Contents</p>
+        <ol>
+          {toc.map((h) => (
+            <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>
+          ))}
+        </ol>
+      </nav>
+    )}
+    <article class="prose">
+      <Content />
+    </article>
+  </div>
+
+  <script>
+    // Copy buttons + language labels on code blocks, heading anchors, scrollable tables,
+    // and reading progress.
+    document.querySelectorAll<HTMLPreElement>('.prose pre').forEach((pre) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'code-wrap';
+      pre.replaceWith(wrap);
+      const bar = document.createElement('div');
+      bar.className = 'code-bar';
+      const lang = pre.dataset.language;
+      const label = document.createElement('span');
+      label.textContent = lang && !['plaintext'].includes(lang) ? lang : 'text';
+      bar.appendChild(label);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'copy';
+      btn.textContent = 'copy';
+      btn.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(pre.innerText);
+        btn.textContent = 'copied ✓';
+        setTimeout(() => (btn.textContent = 'copy'), 1500);
+      });
+      bar.appendChild(btn);
+      wrap.append(bar, pre);
+    });
+    document.querySelectorAll<HTMLElement>('.prose h2[id], .prose h3[id]').forEach((h) => {
+      const a = document.createElement('a');
+      a.href = `#${h.id}`;
+      a.className = 'anchor';
+      a.setAttribute('aria-label', 'Link to this section');
+      a.textContent = '#';
+      h.appendChild(a);
+    });
+    document.querySelectorAll<HTMLTableElement>('.prose table').forEach((t) => {
+      const s = document.createElement('div');
+      s.className = 'table-scroll';
+      t.replaceWith(s);
+      s.appendChild(t);
+    });
+    const bar = document.querySelector<HTMLElement>('.progress span');
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      if (bar) bar.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  </script>
+</Base>
