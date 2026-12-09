@@ -1,0 +1,69 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { publishedPosts, formatDate, readingMinutes } from '../../lib/site';
+
+export async function getStaticPaths() {
+  const posts = await publishedPosts();
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+const { post } = Astro.props;
+const { Content } = await render(post);
+const { title, description, date, updated, tags } = post.data;
+---
+<Base title={title} description={description} type="article" published={date}>
+  <article class="post">
+    <header class="post-header">
+      <h1>{title}</h1>
+      <p class="meta">
+        <time datetime={date.toISOString()}>{formatDate(date)}</time>
+        {updated && <> · updated <time datetime={updated.toISOString()}>{formatDate(updated)}</time></>}
+        · {readingMinutes(post.body)} min read
+      </p>
+      {tags.length > 0 && <ul class="tags">{tags.map((t) => <li>{t}</li>)}</ul>}
+    </header>
+    <div class="prose">
+      <Content />
+    </div>
+  </article>
+  <script>
+    // Copy buttons on code blocks, and anchor links on section headings.
+    document.querySelectorAll<HTMLPreElement>('.prose pre').forEach((pre) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'code-wrap';
+      pre.replaceWith(wrap);
+      wrap.appendChild(pre);
+      const lang = pre.dataset.language;
+      if (lang && !['text', 'plaintext'].includes(lang)) {
+        const label = document.createElement('span');
+        label.className = 'code-lang';
+        label.textContent = lang;
+        wrap.appendChild(label);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'copy';
+      btn.textContent = 'Copy';
+      btn.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(pre.innerText);
+        btn.textContent = 'Copied';
+        setTimeout(() => (btn.textContent = 'Copy'), 1500);
+      });
+      wrap.appendChild(btn);
+    });
+    document.querySelectorAll<HTMLElement>('.prose h2[id], .prose h3[id]').forEach((h) => {
+      const a = document.createElement('a');
+      a.href = `#${h.id}`;
+      a.className = 'anchor';
+      a.setAttribute('aria-label', 'Link to this section');
+      a.textContent = '#';
+      h.appendChild(a);
+    });
+    document.querySelectorAll<HTMLTableElement>('.prose table').forEach((t) => {
+      const s = document.createElement('div');
+      s.className = 'table-scroll';
+      t.replaceWith(s);
+      s.appendChild(t);
+    });
+  </script>
+</Base>

@@ -1,0 +1,61 @@
+---
+import '../styles/global.css';
+import { SITE } from '../lib/site';
+
+interface Props {
+  title?: string;
+  description?: string;
+  type?: 'website' | 'article';
+  published?: Date;
+}
+const { title, description = SITE.description, type = 'website', published } = Astro.props;
+const fullTitle = title ? `${title} · ${SITE.title}` : `${SITE.title}: ${SITE.tagline}`;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const year = new Date().getUTCFullYear();
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title={SITE.title} href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta name="color-scheme" content="light dark" />
+    <meta property="og:site_name" content={SITE.title} />
+    <meta property="og:title" content={title ?? SITE.title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={type} />
+    <meta property="og:url" content={canonical} />
+    {published && <meta property="article:published_time" content={published.toISOString()} />}
+    <meta name="twitter:card" content="summary" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/">
+          <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20 16 26 28 20 16 14Z" /><path class="top" d="M4 12 16 18 28 12 16 6Z" /></svg>
+          <span class="brand-text"><span class="name">The Identity Plane</span><span class="tag">Verified Claims</span></span>
+        </a>
+        <nav>
+          <a href="/">Posts</a>
+          <a href="/about/">About</a>
+          <a href="/rss.xml">RSS</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main" class="wrap">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>© {year} {SITE.author}. {SITE.disclaimer}</p>
+        <p><a href="/rss.xml">RSS feed</a></p>
+      </div>
+    </footer>
+  </body>
+</html>

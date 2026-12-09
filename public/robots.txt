@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://identityplane.dev/sitemap-index.xml
