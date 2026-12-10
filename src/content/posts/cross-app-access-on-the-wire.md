@@ -165,7 +165,7 @@ Two strings from the discovery matter from here on. Tracker's authorization serv
 
 ## Step 1: The user signs in to Claude with SAML
 
-None of this works unless the user signed in to Claude through the company IdP. Claude's enterprise SSO is set up through WorkOS, and with Okta it's a SAML connection. The sign-in leaves Claude with a SAML assertion from Okta, trimmed here to the parts that matter:
+None of this works unless the user signed in to Claude through the company IdP. Setting up SSO between Okta and Claude means creating a SAML app for Claude in Okta. Claude's SSO setup walks you through building it as a custom SAML app, but Okta also has a Claude app in the Okta Integration Network (OIN) that you can use instead. Each sign-in leaves Claude with a SAML assertion from Okta, trimmed here to the parts that matter:
 
 ```xml
 <saml:Assertion ID="id1797343092" IssueInstant="2026-12-15T13:58:12Z" Version="2.0">
@@ -183,11 +183,13 @@ None of this works unless the user signed in to Claude through the company IdP. 
 </saml:Assertion>
 ```
 
-The `Audience`, `0oa9claude1Ex4x7`, is the ID of Claude's registration in Okta.
+The `Audience`, `0oa9claude1Ex4x7`, is the client ID of Claude's SAML app in Okta.
 
 ## Step 2: Trade the SAML assertion for a refresh token
 
 The SAML assertion only exists for the SSO login and expires within minutes, so Claude doesn't use it to request ID-JAGs. Instead, it exchanges the assertion once for an Okta refresh token, and redeems that refresh token for an ID-JAG whenever it needs one (draft section 4.5).
+
+This is the point where Claude stops being just an app that users sign in to, and Okta needs more than the SAML app. You create an AI agent identity for Claude (Directory > AI Agents) and link it to the SAML app, so the two share one client ID. For client authentication, choose public/private key. When you set up a connector for Enterprise-Managed Authorization in Claude, Claude gives you a public key to paste into the agent's client registration in Okta. Claude keeps the private key, so it never leaves Claude.
 
 The first exchange is an [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693) token exchange: "here is a token I have, give me a token of a different type."
 
@@ -207,7 +209,20 @@ grant_type=urn:ietf:params:oauth:grant-type:token-exchange
 
 (Form values are shown unencoded for readability. On the wire, the colons, slashes and spaces are percent-encoded.)
 
-The `subject_token` is the base64-encoded `<saml:Assertion>` element on its own, not the whole SAML response around it. The client authenticates with a `client_assertion`, a JWT signed with a key Claude registered in Okta. Before issuing anything, the IdP must check that the assertion's `Audience` maps to the client that just authenticated. Otherwise a client could replay an assertion that was issued to some other SAML app. Okta asks the admin to set the audience to Claude's client ID for exactly this reason.
+The `subject_token` is the base64-encoded `<saml:Assertion>` element on its own, not the whole SAML response around it.
+
+The client authenticates with a `client_assertion`: a short JWT that Claude builds and signs with its private key, and that Okta verifies with the public key pasted into the agent's settings earlier:
+
+```json
+header: { "alg": "RS256", "kid": "claude-xaa-2026-12", "typ": "JWT" }
+claims: { "iss": "0oa9claude1Ex4x7",
+          "sub": "0oa9claude1Ex4x7",
+          "aud": "https://acme.okta.com/oauth2/v1/token",
+          "jti": "c41e9a7d-…",
+          "iat": 1797343093, "exp": 1797343393 }
+```
+
+`iss` and `sub` are Claude's client ID in Okta, `aud` is Okta's token endpoint, and the `kid` must match the key on file. Before issuing anything, Okta also checks that the SAML assertion's `Audience` is that same client ID. Otherwise a client could replay an assertion that was issued to some other SAML app.
 
 ```http
 HTTP/1.1 200 OK
@@ -254,7 +269,7 @@ Parameter by parameter:
 - **`audience`** is the *issuer* of Tracker's authorization server, from discovery. The IdP uses it to look up which app the client is asking for. The draft allows exactly one value; more than one is `invalid_request`.
 - **`resource`** is the MCP server. It's optional in the draft and in the MCP extension, but if present, the MCP extension requires it to be the server's resource identifier from its metadata.
 - **`scope`** is the set of the app's scopes Claude wants. These are Tracker's scope names, not Okta's.
-- **Client authentication** is required. The draft says the IdP MUST authenticate the client and reject the request with `invalid_client` otherwise. On Okta, both exchanges go to the **org authorization server** (`/oauth2/v1/token`). Sending them to a custom authorization server such as `/oauth2/default` fails.
+- **Client authentication** is required. The `client_assertion` is the same kind of signed JWT as in step 2, freshly built. The draft says the IdP MUST authenticate the client and reject the request with `invalid_client` otherwise. On Okta, both exchanges go to the **org authorization server** (`/oauth2/v1/token`). Sending them to a custom authorization server such as `/oauth2/default` fails.
 
 This is the moment the enterprise gets its say. Before issuing anything, the IdP checks that the refresh token is its own, bound to this client, unexpired and unrevoked; that the audience is an app it knows; and that its policy lets this client act for this user toward this app with these scopes. In Okta that policy lives in a resource connection between the AI agent (Claude) and the resource app. A resource that the connection doesn't govern is `invalid_target`; scopes the connection doesn't allow are refused. The draft also says the IdP should rebuild the user's claims from current data when the subject token is a refresh token, so an ID-JAG reflects today's attributes, not the ones from the morning's sign-in.
 
