@@ -187,7 +187,7 @@ The `Audience`, `0oa9claude1Ex4x7`, is the client ID of Claude's SAML app in Okt
 
 ## Step 2: Trade the SAML assertion for a refresh token
 
-The SAML assertion only exists for the SSO login and expires within minutes, so Claude doesn't use it to request ID-JAGs. Instead, it exchanges the assertion once for an Okta refresh token, and redeems that refresh token for an ID-JAG whenever it needs one (draft section 4.5).
+The SAML assertion only exists for the SSO login and expires within minutes, so Claude doesn't use it to request ID-JAGs. Instead, it exchanges the assertion once, right after sign-in while it's still valid, for an Okta refresh token, and redeems that refresh token for an ID-JAG whenever it needs one (draft section 4.5).
 
 This is the point where Claude stops being just an app that users sign in to, and Okta needs more than the SAML app. You create an AI agent identity for Claude (Directory > AI Agents) and link it to the SAML app, so the two share one client ID. For client authentication, choose public/private key. When you set up a connector for Enterprise-Managed Authorization in Claude, Claude gives you a public key to paste into the agent's client registration in Okta. Claude keeps the private key, so it never leaves Claude.
 
