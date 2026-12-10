@@ -187,7 +187,7 @@ The `Audience`, `0oa9claude1Ex4x7`, is the ID of Claude's registration in Okta.
 
 ## Step 2: Trade the SAML assertion for a refresh token
 
-The ID-JAG draft was written around OpenID Connect, where the client already holds an ID token to exchange. A SAML client doesn't, so the draft (section 4.5) gives it a bridge: exchange the SAML assertion once for an IdP refresh token, then use the refresh token to ask for ID-JAGs from then on. That's the path Claude takes with Okta.
+The SAML assertion only exists for the SSO login and expires within minutes, so Claude doesn't use it to request ID-JAGs. Instead, it exchanges the assertion once for an Okta refresh token, and redeems that refresh token for an ID-JAG whenever it needs one (draft section 4.5).
 
 The first exchange is an [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693) token exchange: "here is a token I have, give me a token of a different type."
 
