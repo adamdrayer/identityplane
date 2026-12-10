@@ -13,7 +13,7 @@ Our example is a task tracker. Its MCP server is `https://mcp.tracker.example/mc
 
 ### Adding the server
 
-In the Claude app, a user either clicks **Connect** on a connector from the directory or adds a custom connector by pasting the server's URL. In Claude Code, it's one command, followed by a sign-in from inside a session:
+In Claude on the web, desktop or mobile, a user either clicks **Connect** on a connector from the directory or adds a custom connector by pasting the server's URL. In Claude Code, it's one command, followed by a sign-in from inside a session:
 
 ```bash
 claude mcp add --transport http tracker https://mcp.tracker.example/mcp
@@ -29,16 +29,16 @@ Whichever way the MCP server is added, Claude starts with nothing but a URL. Eve
 
 ### Getting a client ID
 
-Before the authorization server will issue anything, it has to know Claude as a client: every authorization request and token request carries a `client_id`. The current MCP authorization spec lists the options in the order a client should try them:
+Before the MCP server's authorization server will issue anything, it has to know Claude as a client: every authorization request and token request carries a `client_id`. The current MCP authorization spec lists the options in the order a client should try them:
 
-1. **A pre-registered client.** Someone created an OAuth client for Claude in the server's authorization server ahead of time.
-2. **Client ID Metadata Document** (CIMD). If the authorization server's metadata says `"client_id_metadata_document_supported": true`, Claude's `client_id` is simply a URL, and the authorization server fetches the JSON document at that URL to learn Claude's name and redirect URIs. The Claude app uses `https://claude.ai/oauth/mcp-oauth-client-metadata`; Claude Code has its own, `https://claude.ai/oauth/claude-code-client-metadata`.
+1. **A pre-registered client.** Someone created an OAuth client for Claude in the MCP server's authorization server ahead of time: the vendor, for a connector in Claude's directory, or the customer, for a custom connector.
+2. **Client ID Metadata Document** (CIMD). If the MCP server's authorization server says `"client_id_metadata_document_supported": true` in its metadata, Claude's `client_id` is simply a URL, and the authorization server fetches the JSON document at that URL to learn Claude's name and redirect URIs. Claude on the web, desktop and mobile uses `https://claude.ai/oauth/mcp-oauth-client-metadata`; Claude Code has its own, `https://claude.ai/oauth/claude-code-client-metadata`.
 3. **Dynamic Client Registration** ([RFC 7591](https://datatracker.ietf.org/doc/html/rfc7591)). If the metadata lists a `registration_endpoint`, Claude registers itself on the spot and gets a fresh `client_id` back. DCR is on its way out: the 2026-07-28 revision of the MCP spec deprecated it in favor of CIMD, keeping it only for backwards compatibility for at least another year.
 4. **Ask the user.** If none of the above works, the user has to supply the client details themselves.
 
 CIMD vs DCR deserves its own post, and will get one. In both cases, Claude gets a client ID on its own and the user never sees it.
 
-If the authorization server supports neither, the client must be pre-registered: someone creates an OAuth client for Claude in the authorization server's admin console, with Claude's redirect URI, and gets back a client ID, plus a client secret if the server treats Claude as a confidential client. Then those credentials have to reach Claude in one of two ways. In a Team or Enterprise organization, an admin can enter them once, when setting up the connector for everyone. Otherwise, the user has to have them beforehand and supply them when adding the MCP server.
+If the MCP server's authorization server supports neither, the client must be pre-registered: someone creates an OAuth client for Claude in its admin console, with Claude's redirect URI, and gets back a client ID, plus a client secret if the server treats Claude as a confidential client. Then those credentials have to reach Claude in one of two ways. In a Team or Enterprise organization, an admin can enter them once, when setting up the connector for everyone. Otherwise, the user has to have them beforehand and supply them when adding the MCP server.
 
 In Claude Code, they're flags on the same command:
 
@@ -52,13 +52,13 @@ claude mcp add --transport http \
 
 The callback port has to be agreed in advance too. Claude Code receives the authorization code on a loopback address, `http://localhost:8080/callback` here. A pre-registered client must have that exact redirect URI on file, so whoever registers the client and whoever runs the command need to use the same port. Without `--callback-port`, Claude Code picks a random port, which only works with CIMD or DCR.
 
-In the Claude app, the client ID and secret go into the custom connector's advanced settings, and the redirect URI to register is `https://claude.ai/api/mcp/auth_callback`.
+In Claude on the web, desktop or mobile, the client ID and secret go into the custom connector's advanced settings, and the redirect URI to register is `https://claude.ai/api/mcp/auth_callback`.
 
 One more variation: a directory connector's vendor can register a client and give the credentials to Anthropic, and then nobody at the customer ever handles them.
 
 ### Sign-in and consent
 
-With a client ID, Claude sends the user's browser to the authorization endpoint, with PKCE:
+With a client ID, Claude sends the user's browser to the authorization endpoint, using Authorization Code with PKCE:
 
 ```http
 GET /oauth/authorize?response_type=code
@@ -66,13 +66,16 @@ GET /oauth/authorize?response_type=code
   &redirect_uri=https://claude.ai/api/mcp/auth_callback
   &scope=tasks.read tasks.write
   &resource=https://mcp.tracker.example/mcp
-  &state=Zq3…&code_challenge=E9Mel…&code_challenge_method=S256 HTTP/1.1
+  &state=Zq3…&code_challenge=E9Mel…
+  &code_challenge_method=S256 HTTP/1.1
 Host: auth.tracker.example
 ```
 
-This is the Claude app's request. Claude Code's is the same except for the `client_id` and its loopback `redirect_uri`.
+This is the request from Claude on the web. Claude Code's is the same except for the `client_id` and its loopback `redirect_uri`.
 
-The user signs in to Tracker, which may itself mean an SSO trip to the company IdP, approves the consent screen, and is redirected back to Claude with an authorization code. Claude redeems it:
+The user is redirected to Tracker and signs in, if they don't already have a session there (which may itself mean an SSO trip to the company IdP), then approves the consent screen and is redirected back to Claude with an authorization code. Claude redeems it.
+
+Claude's request:
 
 ```http
 POST /oauth/token HTTP/1.1
@@ -85,7 +88,11 @@ grant_type=authorization_code
 &client_id=https://claude.ai/oauth/mcp-oauth-client-metadata
 &code_verifier=dBjftJeZ4CVP…
 &resource=https://mcp.tracker.example/mcp
+```
 
+Tracker's response:
+
+```http
 HTTP/1.1 200 OK
 Content-Type: application/json
 
@@ -100,17 +107,17 @@ Content-Type: application/json
 
 ### What that leaves behind
 
-Claude now holds a refresh token for this user at this server, and uses it to get new access tokens for as long as the server lets it live, often months. Claude Code keeps its copy on the user's machine; the Claude app keeps it on Anthropic's side. The grant is recorded inside Tracker. The IdP saw, at most, the user signing in to Tracker. It never saw a decision about whether Claude should be allowed in, because it was never asked.
+Claude now holds a refresh token for this user at this server, and uses it to get new access tokens for as long as the server lets it live, often months. Claude Code keeps its copy on the user's machine; Claude on the web keeps it on Anthropic's side. The grant is recorded inside Tracker. The IdP saw, at most, the user signing in to Tracker. It never saw a decision about whether Claude should be allowed in, because it was never asked.
 
 That's fine for one person. In a company, every employee repeats it for every server, every grant lives in a different admin console, and the identity team that runs SSO has no say in any of it. Cross-App Access is the fix: the IdP, not the user, decides whether Claude gets in, and the consent screen goes away.
 
 ## Enterprise-Managed Authorization and Cross-App Access
 
-**Cross-App Access** puts the IdP back in the middle. Claude asks the IdP, not the user, for permission to reach a server on the user's behalf. The IdP checks its policy and, if the answer is yes, hands back a signed, short-lived JWT that the server's authorization server accepts in place of an interactive login. That JWT is an **ID-JAG**: an Identity Assertion JWT Authorization Grant.
+**Cross-App Access** puts the IdP back in the middle. Claude asks the IdP, not the user, for permission to reach a server on the user's behalf. The IdP checks its policy and, if the answer is yes, hands back a signed, short-lived JWT that Tracker's authorization server accepts in place of an interactive login. That JWT is an **ID-JAG**: an Identity Assertion JWT Authorization Grant.
 
-The pattern is defined in an IETF OAuth working group draft, [draft-ietf-oauth-identity-assertion-authz-grant](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/) (version -06 at the time of writing). The Model Context Protocol adopted it as the [Enterprise-Managed Authorization extension](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization), and Claude implements that extension for its connectors, with Okta as the first identity provider. Okta's product name for the pattern is Cross App Access; MCP calls it Enterprise-Managed Authorization; Claude's admin console calls it **Auto-connect**. Same protocol.
+The pattern is defined in an IETF OAuth working group draft, [draft-ietf-oauth-identity-assertion-authz-grant](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/) (version -06 at the time of writing). The Model Context Protocol adopted it as the [Enterprise-Managed Authorization extension](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization), and Claude implements that extension for its connectors, with Okta as the first supported identity provider. Okta's product name for the pattern is Cross App Access; MCP calls it Enterprise-Managed Authorization; Claude's admin console calls it **Auto-connect**. Same protocol.
 
-An admin sets it up once per connector for the whole organization, and the connectors it covers work in the Claude app and in Claude Code alike. Users never see a consent screen, and never need to know a client ID.
+An admin sets it up once per connector for the whole organization, and the connectors it covers work in Claude on the web, desktop and mobile and in Claude Code alike. Users never see a consent screen, and never need to know a client ID.
 
 ## The cast
 
@@ -119,34 +126,19 @@ With Enterprise-Managed Authorization, four parties take part, and two of them a
 | Role | In this post | What it does |
 |---|---|---|
 | Client | Claude | Signs the user in via SSO, then requests access to MCP servers |
-| IdP authorization server | `https://acme.okta.com` | Authenticates the user, evaluates policy, issues the ID-JAG |
-| Resource authorization server | `https://auth.tracker.example` | The app's own OAuth server. Accepts the ID-JAG, issues an access token |
+| IdP (Okta's authorization server) | `https://acme.okta.com` | Authenticates the user, evaluates policy, issues the ID-JAG |
+| Tracker's authorization server | `https://auth.tracker.example` | The app's own OAuth server. Accepts the ID-JAG, issues an access token |
 | Resource server | `https://mcp.tracker.example/mcp` | The app's MCP server. Accepts the access token |
 
-The resource authorization server never trusts Okta's access tokens directly, and the MCP server never sees an Okta token at all. The app keeps issuing its own tokens, with its own scopes and lifetimes, exactly as it does after an interactive login. What changes is *what it accepts as proof* before issuing one.
+Tracker's authorization server never accepts an Okta access token. What it accepts is the ID-JAG, a signed assertion from Okta that is deliberately *not* an access token, and it trades that for an access token of its own. The MCP server never sees an Okta token of any kind. The app keeps issuing its own tokens, with its own scopes and lifetimes, exactly as it does after an interactive login. What changes is *what it accepts as proof* before issuing one.
 
 The whole exchange, in order:
 
-```text
-Claude             Okta            Tracker AS       Tracker MCP
-  |                 |                  |                 |
-  |-- 1. SAML SSO ->|                  |                 |
-  |<-- assertion ---|                  |                 |
-  |-- 2. SAML for ->|                  |                 |
-  |   refresh token |                  |                 |
-  |<- refresh token-|                  |                 |
-  |-- 3. exchange ->|                  |                 |
-  |            (policy)                |                 |
-  |<--- ID-JAG -----|                  |                 |
-  |-- 4. jwt-bearer grant ------------>|                 |
-  |                               (validate)             |
-  |<------------------ access token ---|                 |
-  |-- 5. tools/call + Bearer --------------------------->|
-```
+<figure style="margin:1.5rem 0;overflow-x:auto"><svg viewBox="0 0 680 542" role="img" aria-labelledby="xaa-seq-title" xmlns="http://www.w3.org/2000/svg" style="width:100%;min-width:560px;height:auto;font-family:var(--sans)"><title id="xaa-seq-title">Sequence: Claude signs in to Okta with SAML, trades the assertion for a refresh token, exchanges it for an ID-JAG, redeems the ID-JAG at Tracker's authorization server for an access token, then calls Tracker's MCP server.</title><defs><marker id="xaa-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker><marker id="xaa-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs><rect x="8" y="76" width="664" height="152" rx="8" style="fill:var(--accent-soft)"/><rect x="8" y="228" width="664" height="220" rx="8" style="fill:var(--accent-soft)"/><line x1="80" y1="56" x2="80" y2="534" style="stroke:var(--rule);stroke-width:1.5"/><rect x="10" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="80" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Claude</text><text x="80" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">client</text><line x1="250" y1="56" x2="250" y2="534" style="stroke:var(--rule);stroke-width:1.5"/><rect x="180" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="250" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Okta</text><text x="250" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">IdP</text><line x1="430" y1="56" x2="430" y2="534" style="stroke:var(--rule);stroke-width:1.5"/><rect x="360" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="430" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Tracker AS</text><text x="430" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">app authorization server</text><line x1="600" y1="56" x2="600" y2="534" style="stroke:var(--rule);stroke-width:1.5"/><rect x="530" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="600" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Tracker MCP</text><text x="600" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">MCP server</text><rect x="540.8" y="80" width="123.2" height="18" rx="9" style="fill:var(--surface);stroke:var(--rule)"/><text x="602.4" y="93" text-anchor="middle" style="fill:var(--muted);font-size:11px;font-family:var(--mono)">once per sign-in</text><rect x="279.5" y="232" width="384.5" height="18" rx="9" style="fill:var(--surface);stroke:var(--rule)"/><text x="471.75" y="245" text-anchor="middle" style="fill:var(--muted);font-size:11px;font-family:var(--mono)">per MCP server, and again when the access token expires</text><line x1="84" y1="112" x2="246" y2="112" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="165.0" y="106" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">1. SAML sign-in</text><line x1="246" y1="146" x2="84" y2="146" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="165.0" y="140" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">SAML assertion</text><line x1="84" y1="180" x2="246" y2="180" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="165.0" y="174" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">2. assertion → refresh token</text><line x1="246" y1="214" x2="84" y2="214" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="165.0" y="208" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">IdP refresh token</text><line x1="84" y1="264" x2="246" y2="264" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="165.0" y="258" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">3. token exchange</text><rect x="199.0" y="286" width="102" height="22" rx="11" style="fill:var(--bg);stroke:var(--accent)"/><text x="250" y="301" text-anchor="middle" style="fill:var(--accent);font-size:11px;font-family:var(--mono)">policy check</text><line x1="246" y1="332" x2="84" y2="332" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="165.0" y="326" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">ID-JAG</text><line x1="84" y1="366" x2="426" y2="366" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="255.0" y="360" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">4. JWT bearer grant (ID-JAG)</text><rect x="368.5" y="388" width="123" height="22" rx="11" style="fill:var(--bg);stroke:var(--accent)"/><text x="430" y="403" text-anchor="middle" style="fill:var(--accent);font-size:11px;font-family:var(--mono)">validate ID-JAG</text><line x1="426" y1="434" x2="84" y2="434" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="255.0" y="428" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">access token</text><line x1="84" y1="468" x2="596" y2="468" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="340.0" y="462" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">5. tools/call + Bearer token</text><line x1="596" y1="502" x2="84" y2="502" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="340.0" y="496" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">result</text></svg></figure>
 
-Claude finds the authorization server just as before, and steps 1 and 2 happen once per sign-in, not once per connector. Steps 3 to 5 repeat for each MCP server, and whenever an access token expires.
+Claude finds Tracker's authorization server just as before, and steps 1 and 2 happen once per sign-in, not once per connector. Steps 3 to 5 repeat for each MCP server, and whenever an access token expires.
 
-What's different is what the authorization server's metadata advertises:
+What's different is what Tracker's authorization server advertises in its metadata:
 
 ```json
 {
@@ -167,9 +159,9 @@ What's different is what the authorization server's metadata advertises:
 
 `urn:ietf:params:oauth:grant-type:jwt-bearer` in `grant_types_supported` says the server accepts a signed JWT as an authorization grant ([RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523)). `authorization_grant_profiles_supported` is new in the ID-JAG draft and says *which kind* of JWT grant: the ID-JAG profile. The draft is explicit that advertising the profile is not a promise to accept any particular issuer. Each customer still has to tell the app which IdP it trusts, which comes up again in step 4.
 
-Client registration narrows too. For Enterprise-Managed Authorization, Claude's connector documentation requires the app to know Claude through CIMD or a client Anthropic set up for the server. DCR isn't supported for this flow.
+Client registration narrows too. For Enterprise-Managed Authorization, Claude's connector documentation says Tracker must know Claude through CIMD or a client Anthropic set up for the MCP server, and that DCR isn't supported. There's a structural reason for that. The IdP writes Claude's client ID at Tracker into every ID-JAG, and Tracker checks it, so that client ID has to be stable and known to the IdP ahead of time. DCR hands out a new one on every connection. A client the customer defines would be stable, so the protocol allows it, but Claude doesn't document support for it.
 
-Two strings from that discovery matter from here on. The authorization server's `issuer`, `https://auth.tracker.example`, becomes the ID-JAG's **audience**. The MCP server's own identifier, its `resource`, `https://mcp.tracker.example/mcp`, becomes its **resource**. They are different things, and the protocol keeps them apart on purpose.
+Two strings from that discovery matter from here on. Tracker's authorization server's `issuer`, `https://auth.tracker.example`, becomes the ID-JAG's **audience**. The MCP server's own identifier, its `resource`, `https://mcp.tracker.example/mcp`, becomes its **resource**. They are different things, and the protocol keeps them apart on purpose.
 
 ## Step 1: The user signs in to Claude with SAML
 
@@ -259,7 +251,7 @@ Parameter by parameter:
 - **`grant_type`** is token exchange again.
 - **`requested_token_type`** is where it becomes ID-JAG-specific: `urn:ietf:params:oauth:token-type:id-jag`.
 - **`subject_token`** and **`subject_token_type`** carry the refresh token from step 2. An OIDC client would send its ID token here instead, with `subject_token_type` set to `urn:ietf:params:oauth:token-type:id_token`.
-- **`audience`** is the *issuer* of the resource authorization server, from discovery. The IdP uses it to look up which app the client is asking for. The draft allows exactly one value; more than one is `invalid_request`.
+- **`audience`** is the *issuer* of Tracker's authorization server, from discovery. The IdP uses it to look up which app the client is asking for. The draft allows exactly one value; more than one is `invalid_request`.
 - **`resource`** is the MCP server. It's optional in the draft and in the MCP extension, but if present, the MCP extension requires it to be the server's resource identifier from its metadata.
 - **`scope`** is the set of the app's scopes Claude wants. These are Tracker's scope names, not Okta's.
 - **Client authentication** is required. The draft says the IdP MUST authenticate the client and reject the request with `invalid_client` otherwise. On Okta, both exchanges go to the **org authorization server** (`/oauth2/v1/token`). Sending them to a custom authorization server such as `/oauth2/default` fails.
@@ -306,11 +298,11 @@ claims: { "iss": "https://acme.okta.com",
 
 If you've seen an OIDC ID token from Okta, this will look familiar, and that's the point: it's an identity assertion about the same user, from the same issuer, in the same signed JWT format. Here's what's different.
 
-**The `typ` header is `oauth-id-jag+jwt`.** The draft makes this mandatory, and the resource authorization server must reject anything else. Without it, an ID-JAG and an ID token would be two JWTs signed by the same keys with overlapping claims, and a sloppy validator could be tricked into accepting one as the other. Explicit typing is the standard defence against that kind of cross-JWT confusion ([RFC 8725](https://datatracker.ietf.org/doc/html/rfc8725), section 3.11).
+**The `typ` header is `oauth-id-jag+jwt`.** The draft makes this mandatory, and Tracker's authorization server must reject anything else. Without it, an ID-JAG and an ID token would be two JWTs signed by the same keys with overlapping claims, and a sloppy validator could be tricked into accepting one as the other. Explicit typing is the standard defence against that kind of cross-JWT confusion ([RFC 8725](https://datatracker.ietf.org/doc/html/rfc8725), section 3.11).
 
-**`aud` is the app's authorization server, not Claude.** The SAML assertion from step 1 was addressed to Claude. The ID-JAG is addressed to `https://auth.tracker.example`, and its validator must check that `aud` is its own issuer identifier, exactly. An ID-JAG minted for one app is useless at another.
+**`aud` is Tracker's authorization server, not Claude.** The SAML assertion from step 1 was addressed to Claude. The ID-JAG is addressed to `https://auth.tracker.example`, and its validator must check that `aud` is its own issuer identifier, exactly. An ID-JAG minted for one app is useless at another.
 
-**`resource` narrows it further, to one MCP server.** One authorization server can protect many MCP servers, a production one and a staging one, say. `aud` picks the authorization server; `resource` picks the server inside it. The access token issued in step 4 must be audience-restricted to that resource.
+**`resource` narrows it further, to one MCP server.** One authorization server can protect many MCP servers, a production one and a staging one, say. `aud` picks the authorization server; `resource` picks the MCP server behind it. The access token issued in step 4 must be audience-restricted to that resource.
 
 **`client_id` is not Claude's Okta client ID.** This one catches people out. Claude authenticated to Okta as `0oa9claude1Ex4x7`, but the ID-JAG carries the client ID that *Tracker* knows Claude by. Claude typically registers with MCP authorization servers using a [Client ID Metadata Document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so its client ID at Tracker is a URL. When it authenticates with `private_key_jwt`, that URL is `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`. Okta stores that mapping as part of the resource connection (the "external client ID" of the agent in the resource app), and writes it into every ID-JAG it issues for that app. The IdP is translating the client's identity from its own namespace into the app's.
 
@@ -342,7 +334,7 @@ grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
 
 Note there are two JWTs in this request. The `assertion` is the ID-JAG: signed by Okta, about the user. The `client_assertion` is Claude's own `private_key_jwt`: signed by Claude, about Claude, verified against the keys published from Claude's client metadata document. One proves who the user is and that the IdP approved this access; the other proves who is presenting it.
 
-The authorization server's checks, in the order Claude's connector documentation recommends running them:
+Tracker's authorization server runs these checks, in the order Claude's connector documentation recommends running them:
 
 1. **Issuer.** `iss` exactly matches an issuer this customer's workspace trusts. Exact means the whole URL, path included. Before anything else, the app has to know which IdP this customer uses, so each workspace admin registers their issuer in the app's settings.
 2. **Keys.** Fetch the issuer's discovery document, confirm its `issuer` matches, and get the signing keys from its `jwks_uri`. For Okta's org authorization server, that's `https://acme.okta.com/oauth2/v1/keys`. Ignore any key or key URL in the JWT header.
@@ -372,7 +364,7 @@ Cache-Control: no-store
 
 That's Tracker's own access token, in Tracker's own format. It may be a JWT or an opaque string. Claude doesn't need to know.
 
-What's missing is as important as what's there: **there is no refresh token**. The draft says the resource authorization server SHOULD NOT issue one for this grant, and Claude's connector documentation says not to. When the access token expires, Claude goes back to step 3 and asks the IdP again, using the same IdP refresh token. Every hour, or whatever lifetime the app chooses, the IdP's policy gets re-evaluated.
+What's missing is as important as what's there: **there is no refresh token**. The draft says Tracker's authorization server SHOULD NOT issue one for this grant, and Claude's connector documentation says not to. When the access token expires, Claude goes back to step 3 and asks the IdP again, using the same IdP refresh token. Every hour, or whatever lifetime the app chooses, the IdP's policy gets re-evaluated.
 
 Error handling is split cleanly. `invalid_grant` means something about the ID-JAG failed validation and a fresh one might work. `access_denied` means the ID-JAG was fine but the user or client isn't allowed, and asking again won't help.
 
@@ -390,7 +382,7 @@ Content-Type: application/json
  "params":{"name":"list_tasks","arguments":{"assignee":"me","status":"open"}}}
 ```
 
-The MCP server validates the access token exactly as it would after an interactive login. It never sees the ID-JAG and doesn't need to know XAA exists. All the new logic sits in the two authorization servers.
+The MCP server validates the access token exactly as it would after an interactive login. It never sees the ID-JAG and doesn't need to know XAA exists. All the new logic sits in Okta and in Tracker's authorization server.
 
 ## Two kinds of issuer
 
@@ -428,7 +420,7 @@ Reading the wire format closely surfaces some consequences the product pages don
 
 **The long-lived credential changes shape.** Claude still needs something long-lived to keep requesting ID-JAGs after the SAML assertion has expired: the IdP refresh token from step 2. So instead of N refresh tokens, one per user per app, scattered across N authorization servers, there's one per user, issued by the IdP and checked against policy on every use. Its lifetime is the IdP's to set, and when it runs out, the user signs in again. That's a real improvement, and it concentrates the risk in one place. That IdP credential, and the client authentication that goes with it, become the thing to protect.
 
-**Client authentication at the app matters more than it looks.** Check 6 compares the `client_id` claim with the client that authenticated. If the app lets Claude in as a public client (its metadata lists `none` as an authentication method and Claude sends just a `client_id`), that check is a string comparison against a publicly known URL, and the ID-JAG is effectively a bearer token for its lifetime. The draft says the resource authorization server MUST reject a request that has neither client authentication nor a sender-constrained ID-JAG. Claude publishes a `confidential_client` metadata document with signing keys for exactly this reason. Apps should require it.
+**Client authentication at the app matters more than it looks.** Check 6 compares the `client_id` claim with the client that authenticated. If the app lets Claude in as a public client (its metadata lists `none` as an authentication method and Claude sends just a `client_id`), that check is a string comparison against a publicly known URL, and the ID-JAG is effectively a bearer token for its lifetime. The draft says the app's authorization server MUST reject a request that has neither client authentication nor a sender-constrained ID-JAG. Claude publishes a `confidential_client` metadata document with signing keys for exactly this reason. Apps should require it.
 
 **The user is the subject. The agent is a client ID.** Nothing in the ID-JAG above says that a model, not Dana, is going to decide which tools to call. The only trace is `client_id`. The draft defines an optional `act` claim for naming an actor separately from the subject, and Okta documents `act` with an `ai_agent` profile in its ID-JAG validation guide, but nothing requires it, and the app's audit log will typically just say "Dana, via Claude." If you want to distinguish agent actions from human ones downstream, check whether your IdP and apps populate and log `act`.
 
@@ -436,7 +428,7 @@ Reading the wire format closely surfaces some consequences the product pages don
 
 ## What's still moving
 
-The ID-JAG draft is a working group draft, not an RFC. Version -06 was published on 31 October 2026, and parameter names have changed during its life. The MCP extension is stable, but it was written against an earlier revision of the draft (-04). If you're building a resource authorization server, implement against the current draft and test against [xaa.dev](https://xaa.dev), Okta's public Cross App Access sandbox.
+The ID-JAG draft is a working group draft, not an RFC. Version -06 was published on 31 October 2026, and parameter names have changed during its life. The MCP extension is stable, but it was written against an earlier revision of the draft (-04). If you're building an app authorization server that accepts ID-JAGs, implement against the current draft and test against [xaa.dev](https://xaa.dev), Okta's public Cross App Access sandbox.
 
 A few areas to watch:
 
