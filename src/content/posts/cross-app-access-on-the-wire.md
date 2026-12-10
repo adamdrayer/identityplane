@@ -193,7 +193,7 @@ The `Audience`, `0oa9claude1Ex4x7`, is the client ID of Claude's SAML app in Okt
 
 The SAML assertion only exists for the SSO login and expires within minutes, so Claude doesn't use it to request ID-JAGs. Instead, it exchanges the assertion once, right after sign-in while it's still valid, for an Okta refresh token, and redeems that refresh token for an ID-JAG whenever it needs one (draft section 4.5).
 
-This is the point where Claude stops being just an app that users sign in to. In Okta, Claude is also registered as an AI agent identity, linked to its SAML app so the two share one client ID, and it authenticates with a key pair: Okta holds the public key, and the private key never leaves Claude. Part 2 covers that setup.
+This is the point where Claude stops being just an app that users sign in to. In Okta, Claude is also registered as an AI agent identity, linked to its SAML app so the two share one client ID, and it authenticates with a key pair. When you set up a connector for Enterprise-Managed Authorization, Claude gives you the public key to paste into the agent's settings in Okta, and the private key never leaves Claude. Part 2 covers that setup.
 
 The first exchange is an [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693) token exchange: "here is a token I have, give me a token of a different type."
 
@@ -226,7 +226,9 @@ claims: { "iss": "0oa9claude1Ex4x7",
           "iat": 1797343093, "exp": 1797343393 }
 ```
 
-`iss` and `sub` are Claude's client ID in Okta, `aud` is Okta's token endpoint, and the `kid` must match the key on file. Before issuing anything, Okta also checks that the SAML assertion's `Audience` is that same client ID. Otherwise a client could replay an assertion that was issued to some other SAML app.
+`iss` and `sub` are Claude's client ID in Okta, `aud` is the token endpoint of Okta's org authorization server, and the `kid` must match the key on file.
+
+Separately, before issuing anything, Okta checks that the SAML assertion's `Audience` is that same client ID. Otherwise a client could replay an assertion that was issued to some other SAML app.
 
 ```http
 HTTP/1.1 200 OK
@@ -277,7 +279,9 @@ Parameter by parameter:
 
 **ID-JAGs are only ever issued by Okta's org authorization server** (`https://acme.okta.com/oauth2/v1/token`), **never by a custom authorization server** such as `/oauth2/default`. Both token exchanges in this post, steps 2 and 3, go to the org authorization server. Sending either one to a custom authorization server fails.
 
-This is the moment the enterprise gets its say. Before issuing anything, the IdP checks that the refresh token is its own, bound to this client, unexpired and unrevoked; that the audience is an app it knows; and that its policy lets this client act for this user toward this app with these scopes. Okta only does this for an audience it knows: Tracker has to be registered in Okta as an app with Cross App Access enabled, with an issuer URL that matches the `audience`, and Claude's AI agent identity needs a resource connection to it. That resource connection is where the policy lives (part 2 covers both). A resource that the connection doesn't govern is `invalid_target`; scopes the connection doesn't allow are refused. The draft also says the IdP should rebuild the user's claims from current data when the subject token is a refresh token, so an ID-JAG reflects today's attributes, not the ones from the morning's sign-in.
+This is the moment the enterprise gets its say. Before issuing anything, the IdP checks that the refresh token is its own, bound to this client, unexpired and unrevoked; that the audience is the issuer configured in an app it knows (more below); and that its policy lets this client act for this user toward this app with these scopes (the resource connection).
+
+Okta only does this for an audience it knows: Tracker has to be registered in Okta as an app with Cross App Access enabled, with an issuer URL that matches the `audience`, and Claude's AI agent identity needs a resource connection to it. That resource connection is where the policy lives (part 2 covers both, step by step). A resource that the connection doesn't govern is `invalid_target`; scopes the connection doesn't allow are refused.
 
 If everything passes:
 
@@ -353,20 +357,20 @@ grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
 &client_assertion=eyJhbGciOiJFUzI1NiIs…
 ```
 
-Note there are two JWTs in this request. The `assertion` is the ID-JAG: signed by Okta, about the user. The `client_assertion` is Claude's own `private_key_jwt`: signed by Claude, about Claude, verified against the keys published from Claude's client metadata document. One proves who the user is and that the IdP approved this access; the other proves who is presenting it.
+Note there are two JWTs in this request. The `assertion` is the ID-JAG: signed by Okta, about the user. The `client_assertion` is Claude's own `private_key_jwt`: signed by Claude, about Claude, verified against the keys published from Claude's client metadata document. The ID-JAG says who the user is, which client the IdP approved (its `client_id` claim), and for what. The client assertion proves that the client presenting it really is that client.
 
 Tracker's authorization server runs these checks, in the order Claude's connector documentation recommends running them:
 
-1. **Issuer.** `iss` exactly matches an issuer this customer's workspace trusts. Exact means the whole URL, path included. Before anything else, the app has to know which IdP this customer uses, so each workspace admin registers their issuer in the app's settings.
-2. **Keys.** Fetch the issuer's discovery document, confirm its `issuer` matches, and get the signing keys from its `jwks_uri`. For Okta's org authorization server, that's `https://acme.okta.com/oauth2/v1/keys`. Ignore any key or key URL in the JWT header.
-3. **Signature.** Verify it, allowing only expected algorithms (ES256, RS256) and never `none` or an HMAC algorithm.
-4. **Type.** `typ` is `oauth-id-jag+jwt`.
-5. **Audience.** `aud` is this server's own `issuer`, exactly as published.
-6. **Client.** The `client_id` claim equals the client that authenticated on this request.
-7. **Subject.** `sub` is present.
-8. **Time.** `exp` hasn't passed, `iat` isn't in the future, with a small clock skew allowance.
-9. **Replay.** This `jti` from this issuer hasn't been seen before. Remember it until it expires.
-10. **Resource.** The `resource` claim and the request's `resource` parameter both name one of this app's MCP servers.
+1. **Issuer.** `iss` exactly matches an issuer this customer's workspace trusts. Exact means the whole URL, path included. *Checked against:* the trusted issuer that the customer's admin registered in Tracker's settings.
+2. **Keys.** Fetch the issuer's discovery document, confirm its `issuer` matches, and get the signing keys from its `jwks_uri`. Ignore any key or key URL in the JWT header. *Checked against:* `https://acme.okta.com/.well-known/openid-configuration`, which points to `https://acme.okta.com/oauth2/v1/keys`.
+3. **Signature.** Verify it, allowing only expected algorithms (ES256, RS256) and never `none` or an HMAC algorithm. *Checked against:* the key from step 2 whose `kid` matches the JWT header.
+4. **Type.** `typ` is `oauth-id-jag+jwt`. *Checked against:* a fixed value from the draft.
+5. **Audience.** `aud` is this server's own `issuer`, exactly as published. *Checked against:* Tracker's own metadata.
+6. **Client.** The `client_id` claim equals the client that authenticated on this request. *Checked against:* the request's `client_id`, after verifying its `client_assertion` with the keys in Claude's client metadata document.
+7. **Subject.** `sub` is present. *Checked against:* nothing yet; it's used to find the user afterwards.
+8. **Time.** `exp` hasn't passed, `iat` isn't in the future, with a small clock skew allowance. *Checked against:* Tracker's own clock.
+9. **Replay.** This `jti` from this issuer hasn't been seen before. Remember it until it expires. *Checked against:* Tracker's own cache of recently seen `jti` values.
+10. **Resource.** The `resource` claim and the request's `resource` parameter both name one of this app's MCP servers. *Checked against:* the `resource` values Tracker publishes in its MCP servers' Protected Resource Metadata.
 
 Then it maps `(iss, sub)` to a user in that customer's workspace, applies its own authorization on top of the IdP's (the user still needs a seat and the right role in Tracker), and answers:
 
@@ -385,7 +389,7 @@ Cache-Control: no-store
 
 That's Tracker's own access token, in Tracker's own format. It may be a JWT or an opaque string. Claude doesn't need to know.
 
-What's missing is as important as what's there: **there is no refresh token**. The draft says Tracker's authorization server SHOULD NOT issue one for this grant, and Claude's connector documentation says not to. When the access token expires, Claude goes back to step 3 and asks the IdP again, using the same IdP refresh token. Every hour, or whatever lifetime the app chooses, the IdP's policy gets re-evaluated.
+What's missing is as important as what's there: **there is no refresh token**. The draft says Tracker's authorization server SHOULD NOT issue one for this grant, and Claude's connector documentation says not to. When the access token expires, Claude goes back to step 3 and asks the IdP for a new ID-JAG, using the same IdP refresh token. Every hour, or whatever lifetime the app chooses, the IdP's policy gets re-evaluated.
 
 Error handling is split cleanly. `invalid_grant` means something about the ID-JAG failed validation and a fresh one might work. `access_denied` means the ID-JAG was fine but the user or client isn't allowed, and asking again won't help.
 
@@ -403,33 +407,11 @@ Content-Type: application/json
  "params":{"name":"list_tasks","arguments":{"assignee":"me","status":"open"}}}
 ```
 
-The MCP server validates the access token exactly as it would after an interactive login. It never sees the ID-JAG and doesn't need to know XAA exists. All the new logic sits in Okta and in Tracker's authorization server.
+The access token rides in the `Authorization: Bearer` header. The MCP server validates it exactly as it would after an interactive login. It never sees the ID-JAG and doesn't need to know XAA exists. All the new logic sits in Okta and in Tracker's authorization server.
 
 ## Two kinds of issuer
 
-Everything above is what Claude calls **IdP-managed** auto-connect: the customer's IdP signs the ID-JAG. Claude also supports a second kind, **Claude-issued**, where Claude itself signs the assertion under an issuer URL unique to the customer's Claude organization:
-
-```json
-// Claude-issued identity assertion (from Claude's connector docs)
-claims: { "iss": "https://identity.anthropic.com/issuers/<issuer-id>",
-          "sub": "abcdefghijklmnopqrstuvwxyz",
-          "email": "alex@example.com",
-          "aud": ["https://auth.example.com"],
-          "client_id": "your-registered-client-id",
-          "resource": "https://mcp.example.com",
-          "scope": "read write",
-          "aud_tenant": "your-tenant-id",
-          "iat": 1790000000, "exp": 1790000045,
-          "jti": "ABCDEFGHIJKLMNOPQRSTUVWXYZ" }
-```
-
-The format and the JWT bearer exchange at the app are identical. Note the 45-second lifetime. What's different is who is vouching, and for what:
-
-- **The issuer is Claude, not the IdP.** There's no token exchange at an IdP, so no IdP policy is evaluated per connector. Claude's documentation says this mode checks Claude organization membership only and doesn't enforce SSO, MFA or the app's own sign-in rules.
-- **`sub` is opaque, so users are matched by `email`.** The app must find the account by email address, which is only safe if the app has verified that address, or the customer has verified the email domain with the app. Claude's docs spell out why: an issuer URL isn't a secret, and anyone who controls an issuer can put any address in `email`.
-- **Issuer URLs differ only by path.** Every Claude organization's issuer is on the same host, `identity.anthropic.com`. An app that matches issuers by host, or by prefix, lets one customer's users into another customer's workspace. Exact string matching on the full URL isn't a nicety here.
-
-Claude-issued assertions are the easier path for organizations without an IdP that supports XAA. IdP-issued ones are where the enterprise policy story in this post actually holds.
+Everything above is what Claude calls **IdP-managed** auto-connect: the customer's IdP signs the ID-JAG. Claude also supports a second kind, **Claude-issued**, where Claude itself signs the assertion under an issuer URL unique to the customer's Claude organization. Claude-issued assertions are out of scope for this article, which only covers IdP-managed.
 
 ## What changes for the security team
 
