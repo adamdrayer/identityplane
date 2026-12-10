@@ -54,7 +54,7 @@ The callback port has to be agreed in advance too. Claude Code receives the auth
 
 In Claude on the web, desktop or mobile, the client ID and secret go into the custom connector's advanced settings, and the redirect URI to register is `https://claude.ai/api/mcp/auth_callback`.
 
-One more variation: a directory connector's vendor can register a client and give the credentials to Anthropic, and then nobody at the customer ever handles them.
+One more variation: if the MCP server is listed in Claude's connector directory, its vendor can register a client and give the credentials to Anthropic, and then nobody at the customer ever handles them.
 
 ### Sign-in and consent
 
@@ -159,9 +159,9 @@ What's different is what Tracker's authorization server advertises in its metada
 
 `urn:ietf:params:oauth:grant-type:jwt-bearer` in `grant_types_supported` says the server accepts a signed JWT as an authorization grant ([RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523)). `authorization_grant_profiles_supported` is new in the ID-JAG draft and says *which kind* of JWT grant: the ID-JAG profile. The draft is explicit that advertising the profile is not a promise to accept any particular issuer. Each customer still has to tell the app which IdP it trusts, which comes up again in step 4.
 
-Client registration narrows too. For Enterprise-Managed Authorization, Claude's connector documentation says Tracker must know Claude through CIMD or a client Anthropic set up for the MCP server, and that DCR isn't supported. There's a structural reason for that. The IdP writes Claude's client ID at Tracker into every ID-JAG, and Tracker checks it, so that client ID has to be stable and known to the IdP ahead of time. DCR hands out a new one on every connection. A client the customer defines would be stable, so the protocol allows it, but Claude doesn't document support for it.
+Client registration narrows too. For Enterprise-Managed Authorization, Claude's connector documentation says Tracker must know Claude through CIMD or a pre-registered client.
 
-Two strings from that discovery matter from here on. Tracker's authorization server's `issuer`, `https://auth.tracker.example`, becomes the ID-JAG's **audience**. The MCP server's own identifier, its `resource`, `https://mcp.tracker.example/mcp`, becomes its **resource**. They are different things, and the protocol keeps them apart on purpose.
+Two strings from the discovery matter from here on. Tracker's authorization server's `issuer`, `https://auth.tracker.example`, becomes the ID-JAG's **audience**. The MCP server's own identifier, its `resource`, `https://mcp.tracker.example/mcp`, becomes its **resource**. They are different things, and the protocol keeps them apart on purpose.
 
 ## Step 1: The user signs in to Claude with SAML
 
@@ -183,7 +183,7 @@ None of this works unless the user signed in to Claude through the company IdP. 
 </saml:Assertion>
 ```
 
-Look at the `Audience`. This assertion is addressed to Claude's registration in Okta and nobody else, and it's only valid for a few minutes. Claude can't present it to Tracker, and couldn't keep reusing it even if it could.
+The `Audience`, `0oa9claude1Ex4x7`, is the ID of Claude's registration in Okta.
 
 ## Step 2: Trade the SAML assertion for a refresh token
 
