@@ -237,7 +237,7 @@ Cache-Control: no-store
 }
 ```
 
-The refresh token comes back in a field called `access_token`, with `token_type` set to `N_A`. That's not a mistake. RFC 8693 requires the field to be named `access_token` whatever was issued, and `N_A` ("not applicable") is how it says the token isn't one. The same quirk shows up in the next step.
+The refresh token comes back in a field called `access_token`, with `token_type` set to `N_A`. That's not a mistake. RFC 8693 requires it.
 
 This refresh token is the long-lived credential in the new model: one per user, held by Claude, issued by the IdP. Hold on to that thought for the security section.
 
