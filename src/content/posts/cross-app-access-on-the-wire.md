@@ -119,6 +119,10 @@ The pattern is defined in an IETF OAuth working group draft, [draft-ietf-oauth-i
 
 An admin sets it up once per connector for the whole organization, and the connectors it covers work in Claude on the web, desktop and mobile and in Claude Code alike. Users never see a consent screen, and never need to know a client ID.
 
+One scope note before the details. Everything here is about MCP servers protected by their own authorization servers, like Tracker's: apps outside Okta. An MCP server protected by an Okta custom authorization server is a different setup, where Okta issues the access token itself, and it's out of scope for this post.
+
+This is part 1 of 2. It follows the protocol on the wire. Part 2, later this week, walks through configuring the whole thing in Okta and Claude, step by step.
+
 ## The cast
 
 With Enterprise-Managed Authorization, four parties take part, and two of them are authorization servers. Keeping the two apart is most of the work in understanding this flow.
@@ -165,7 +169,7 @@ Two strings from the discovery matter from here on. Tracker's authorization serv
 
 ## Step 1: The user signs in to Claude with SAML
 
-None of this works unless the user signed in to Claude through the company IdP. Setting up SSO between Okta and Claude means creating a SAML app for Claude in Okta. Claude's SSO setup walks you through building it as a custom SAML app, but Okta also has a Claude app in the Okta Integration Network (OIN) that you can use instead. Each sign-in leaves Claude with a SAML assertion from Okta, trimmed here to the parts that matter:
+None of this works unless the user signed in to Claude through the company IdP. SSO between Okta and Claude runs through a SAML app for Claude in Okta (part 2 covers setting it up). Each sign-in leaves Claude with a SAML assertion from Okta, trimmed here to the parts that matter:
 
 ```xml
 <saml:Assertion ID="id1797343092" IssueInstant="2026-12-15T13:58:12Z" Version="2.0">
@@ -189,7 +193,7 @@ The `Audience`, `0oa9claude1Ex4x7`, is the client ID of Claude's SAML app in Okt
 
 The SAML assertion only exists for the SSO login and expires within minutes, so Claude doesn't use it to request ID-JAGs. Instead, it exchanges the assertion once, right after sign-in while it's still valid, for an Okta refresh token, and redeems that refresh token for an ID-JAG whenever it needs one (draft section 4.5).
 
-This is the point where Claude stops being just an app that users sign in to, and Okta needs more than the SAML app. You create an AI agent identity for Claude (Directory > AI Agents) and link it to the SAML app, so the two share one client ID. For client authentication, choose public/private key. When you set up a connector for Enterprise-Managed Authorization in Claude, Claude gives you a public key to paste into the agent's client registration in Okta. Claude keeps the private key, so it never leaves Claude.
+This is the point where Claude stops being just an app that users sign in to. In Okta, Claude is also registered as an AI agent identity, linked to its SAML app so the two share one client ID, and it authenticates with a key pair: Okta holds the public key, and the private key never leaves Claude. Part 2 covers that setup.
 
 The first exchange is an [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693) token exchange: "here is a token I have, give me a token of a different type."
 
@@ -269,9 +273,11 @@ Parameter by parameter:
 - **`audience`** is the *issuer* of Tracker's authorization server, from discovery. The IdP uses it to look up which app the client is asking for. The draft allows exactly one value; more than one is `invalid_request`.
 - **`resource`** is the MCP server. It's optional in the draft and in the MCP extension, but if present, the MCP extension requires it to be the server's resource identifier from its metadata.
 - **`scope`** is the set of the app's scopes Claude wants. These are Tracker's scope names, not Okta's.
-- **Client authentication** is required. The `client_assertion` is the same kind of signed JWT as in step 2, freshly built. The draft says the IdP MUST authenticate the client and reject the request with `invalid_client` otherwise. On Okta, both exchanges go to the **org authorization server** (`/oauth2/v1/token`). Sending them to a custom authorization server such as `/oauth2/default` fails.
+- **Client authentication** is required. The `client_assertion` is the same kind of signed JWT as in step 2, freshly built. The draft says the IdP MUST authenticate the client and reject the request with `invalid_client` otherwise.
 
-This is the moment the enterprise gets its say. Before issuing anything, the IdP checks that the refresh token is its own, bound to this client, unexpired and unrevoked; that the audience is an app it knows; and that its policy lets this client act for this user toward this app with these scopes. In Okta that policy lives in a resource connection between the AI agent (Claude) and the resource app. A resource that the connection doesn't govern is `invalid_target`; scopes the connection doesn't allow are refused. The draft also says the IdP should rebuild the user's claims from current data when the subject token is a refresh token, so an ID-JAG reflects today's attributes, not the ones from the morning's sign-in.
+**ID-JAGs are only ever issued by Okta's org authorization server** (`https://acme.okta.com/oauth2/v1/token`), **never by a custom authorization server** such as `/oauth2/default`. Both token exchanges in this post, steps 2 and 3, go to the org authorization server. Sending either one to a custom authorization server fails.
+
+This is the moment the enterprise gets its say. Before issuing anything, the IdP checks that the refresh token is its own, bound to this client, unexpired and unrevoked; that the audience is an app it knows; and that its policy lets this client act for this user toward this app with these scopes. Okta only does this for an audience it knows: Tracker has to be registered in Okta as an app with Cross App Access enabled, with an issuer URL that matches the `audience`, and Claude's AI agent identity needs a resource connection to it. That resource connection is where the policy lives (part 2 covers both). A resource that the connection doesn't govern is `invalid_target`; scopes the connection doesn't allow are refused. The draft also says the IdP should rebuild the user's claims from current data when the subject token is a refresh token, so an ID-JAG reflects today's attributes, not the ones from the morning's sign-in.
 
 If everything passes:
 
@@ -311,7 +317,7 @@ claims: { "iss": "https://acme.okta.com",
           "iat": 1797343360, "exp": 1797343660 }
 ```
 
-If you've seen an OIDC ID token from Okta, this will look familiar, and that's the point: it's an identity assertion about the same user, from the same issuer, in the same signed JWT format. Here's what's different.
+Note the issuer: the org authorization server, `https://acme.okta.com`, with no `/oauth2/...` path. If you've seen an OIDC ID token from Okta, this will look familiar, and that's the point: it's an identity assertion about the same user, from the same issuer, in the same signed JWT format. Here's what's different.
 
 **The `typ` header is `oauth-id-jag+jwt`.** The draft makes this mandatory, and Tracker's authorization server must reject anything else. Without it, an ID-JAG and an ID token would be two JWTs signed by the same keys with overlapping claims, and a sloppy validator could be tricked into accepting one as the other. Explicit typing is the standard defence against that kind of cross-JWT confusion ([RFC 8725](https://datatracker.ietf.org/doc/html/rfc8725), section 3.11).
 
@@ -451,6 +457,10 @@ A few areas to watch:
 - **SAML on the app side.** Step 2 covers a client that signs in with SAML. An app that knows its users by a SAML NameID rather than an OIDC `sub` needs `sub_id` in the ID-JAG, and that part of the draft is newer and less widely implemented.
 - **More identity providers.** Okta is the only IdP that issues ID-JAGs for Claude today. Claude's documentation tells connector builders not to hardcode Okta, and the draft is IdP-neutral.
 - **Actor claims.** `act` exists. Whether IdPs, clients and apps use it consistently is what will decide whether "which agent did this?" has a good answer.
+
+## Coming in part 2
+
+This post followed the requests. Part 2 follows the admin: creating Claude's SAML app, registering its AI agent identity and key, registering Tracker with Cross App Access enabled, and the resource connection that decides which users get ID-JAGs for which scopes. Then it turns on auto-connect in Claude and checks every step in Okta's System Log.
 
 ## References
 
