@@ -8,8 +8,12 @@ export const SITE = {
   disclosure: 'I am a Principal Solutions Engineer at Okta. This is my personal blog: the views here are my own and are not reviewed or endorsed by Okta.',
 };
 
+// PR preview builds set PREVIEW_DRAFTS=1 so draft posts can be reviewed before they're published.
+// Production builds (main) never include drafts.
+const showDrafts = process.env.PREVIEW_DRAFTS === '1';
+
 export async function publishedPosts() {
-  const posts = await getCollection('posts', ({ data }) => !data.draft);
+  const posts = await getCollection('posts', ({ data }) => showDrafts || !data.draft);
   return posts.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 }
 
