@@ -7,7 +7,7 @@ tags: [oauth, xaa, mcp, ai-agents]
 
 ## Without EMA or XAA: one consent screen per user, per MCP server
 
-Most people connect Claude to an MCP server the same way they connect any other modern apps together: with plain OAuth. They add the MCP server, get sent to its sign-in page, approve a consent screen, and Claude walks away with tokens for that one user and that one MCP server. Nothing about it involves Enterprise-Managed Authorization (EMA) or Cross-App Access (XAA), and it's worth walking through first, because XAA reuses most of it and only replaces the part in the middle.
+Most people connect Claude to an MCP server the same way they connect any other modern apps together: with plain OAuth. They add the MCP server, get sent to its sign-in page, approve a consent screen, and Claude walks away with tokens for that one user and that one MCP server. Nothing about it involves Enterprise-Managed Authorization (EMA) or Cross-App Access (XAA). It's worth walking through this pattern first, because XAA reuses most of it and only replaces the part in the middle.
 
 Our example MCP server is a task tracker. Its resource URL is `https://mcp.tracker.example/mcp`, and the OAuth authorization server that protects it is `https://auth.tracker.example`. Nothing about it needs to be SaaS; any MCP server protected by OAuth works the same way.
 
@@ -115,9 +115,9 @@ In a company, every employee repeats it for every server, every grant lives in a
 
 This pattern is defined in an IETF OAuth working group draft, [draft-ietf-oauth-identity-assertion-authz-grant](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/) (version -06 at the time of writing). The Model Context Protocol adopted it as the [Enterprise-Managed Authorization extension](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization), and Claude implements that extension for its connectors, with Okta as the first supported identity provider. Okta's product name for the pattern is Cross App Access; MCP calls it Enterprise-Managed Authorization; Claude's admin console calls it **Auto-connect**. Same protocol.
 
-Okta includes this pattern with standard SSO licensing as [Agent SSO](https://www.okta.com/resources/datasheets/agent-sso/), up to 250 ID-JAGs per user, per app, per month.
+Okta includes this pattern with standard SSO licensing as [Agent SSO](https://www.okta.com/resources/datasheets/agent-sso/), up to 250 ID-JAGs per user, per app, per month. [Okta for AI Agents](https://www.okta.com/products/govern-ai-agent-identity/) removes this limit and adds many more features.
 
-An admin sets it up once per connector for the whole organization, and the connectors work in Claude on the web, desktop and mobile and in Claude Code alike. Users never see a consent screen, and never need to know a client ID.
+An admin sets this up once per connector for the whole organization, and the connectors work in Claude on the web, desktop and mobile and in Claude Code alike. Users never see a consent screen, and never need to know a client ID.
 
 One scope note before the details. Everything discussed here is about MCP servers protected by their own authorization servers, like Tracker's. An MCP server protected by an Okta custom authorization server in the same tenant that is issuing the ID-JAG is a different setup, and it's out of scope for this post.
 
@@ -272,7 +272,7 @@ Parameter by parameter:
 - **`grant_type`** is token exchange again.
 - **`requested_token_type`** is where it becomes ID-JAG-specific: `urn:ietf:params:oauth:token-type:id-jag`.
 - **`subject_token`** and **`subject_token_type`** carry the refresh token from step 2. With OIDC, they carry the ID token instead, with `subject_token_type` set to `urn:ietf:params:oauth:token-type:id_token`.
-- **`audience`** is the *issuer* of Tracker's authorization server, which Claude learned from the metadata discovery it did from the MCP server's resource URL. The IdP uses it to look up which app the client is asking for.
+- **`audience`** is the *issuer* of Tracker's authorization server, which Claude learned from the metadata discovery it did from the MCP server's resource URL. The IdP uses it to look up which app the client is asking for (more below).
 - **`resource`** is the MCP server. It's optional in the draft and in the MCP extension, but if present, the MCP extension requires it to be the server's resource identifier from its metadata.
 - **`scope`** is the set of scopes Claude wants for the MCP server. These are Tracker's scope names, not Okta's.
 - **Client authentication** is required. The `client_assertion` is the same kind of signed JWT shown in step 2, freshly built.
@@ -281,7 +281,7 @@ Parameter by parameter:
 
 This is the moment the enterprise gets its say: Okta issues the ID-JAG only if its policy (the "resource connection" in Okta) lets this agent act for this user toward this app with these scopes.
 
-Okta only does this for an audience it knows: Tracker has to be registered in Okta as an app with Cross App Access enabled, and with an issuer URL that matches the `audience` in the ID-JAG request. Claude's AI agent also needs a resource connection to it. That resource connection is where the policy lives (part 2 of this post covers both, step by step).
+As for the `audience`, Okta only does this for one it knows: Tracker has to be registered in Okta as an app with Cross App Access enabled, and with an issuer URL that matches the `audience` in the ID-JAG request. Claude's AI agent in Okta also needs an authorized "resource connection" to it. That resource connection is where the policy lives (part 2 of this post covers both, step by step).
 
 If policy allows it:
 
@@ -406,7 +406,7 @@ Everything above is what Claude calls **IdP-managed** auto-connect: the customer
 
 **Revocation is bounded by token lifetimes.** Remove Dana from the policy and the next token exchange fails, but an access token already issued stays valid until it expires. Short-lived access tokens (Claude's guidance suggests an hour) and single-use `jti` keep that window small. It's still far better than a refresh token sitting in Claude for months. An MCP gateway in front of the servers can close that gap, because it checks each call against the IdP's current decision instead of waiting for tokens to expire.
 
-**The long-lived credential moves to the IdP.** Instead of one refresh token per user per app, scattered across apps, Claude holds one IdP credential per user, checked against policy on every use.
+**The long-lived credential moves to the IdP.** Instead of one refresh token per user per app, scattered across apps, Claude holds one IdP credential per user, checked against IdP policy on every use.
 
 **Apps should treat Claude as a confidential client.** If Tracker lets Claude in as a public client, the ID-JAG's `client_id` is just a well-known URL, and the ID-JAG works as a bearer token for its five minutes. Registering Claude as a confidential client, using Claude's `confidential_client` metadata document and `private_key_jwt`, closes that gap.
 
