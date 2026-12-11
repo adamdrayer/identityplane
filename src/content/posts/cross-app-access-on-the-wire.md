@@ -142,7 +142,7 @@ The whole exchange, in order:
 
 Steps 1 and 2 happen once per sign-in, not once per connector. Steps 3 to 5 repeat for each MCP server, and whenever an access token expires.
 
-Whether an authorization server accepts ID-JAGs is advertised in its metadata, at `/.well-known/oauth-authorization-server`:
+Whether or not an authorization server accepts ID-JAGs is advertised in its metadata, at `/.well-known/oauth-authorization-server`:
 
 ```json
 {
@@ -167,9 +167,9 @@ Two strings from the discovery matter from here on. Its `issuer`, `https://auth.
 
 ## Step 1: The user signs in to Claude with SSO
 
-None of this works unless the user signed in to Claude through the company IdP. Claude supports Okta as its SSO provider over either SAML or OIDC, through an app for Claude in Okta (part 2 covers setting it up), and which one you use changes the next step.
+None of this works unless the user signed in to Claude through the company IdP. Claude supports Okta as its SSO provider with either SAML or OIDC, and which one you use changes the next step. Setting those up in Okta is covered in part 2 of this article.
 
-With OIDC, sign-in leaves Claude with an ID token from Okta, which Claude uses directly to request ID-JAGs in step 3. With SAML, sign-in leaves Claude with a SAML assertion, trimmed here to the parts that matter:
+With OIDC, the sign-in leaves Claude with an ID token from Okta, which Claude uses directly to request ID-JAGs in step 3. With SAML, the sign-in leaves Claude with a SAML assertion, trimmed here to the parts that matter:
 
 ```xml
 <saml:Assertion ID="id1797343092" IssueInstant="2026-12-15T13:58:12Z" Version="2.0">
@@ -189,7 +189,7 @@ With OIDC, sign-in leaves Claude with an ID token from Okta, which Claude uses d
 
 The `Audience` is the SP Entity ID that Claude provides during SSO setup. A SAML app in Okta has no OAuth client ID, which matters in a moment.
 
-This is also where Claude stops being just an app that users sign in to. In Okta, Claude is registered as an AI agent, linked to its SSO app, and it authenticates to Okta with a key pair. With OIDC, the agent shares the OIDC app's client ID. With SAML, the agent gets a client ID of its own. Either way, when an admin sets up the first MCP server for auto-connect, Claude provides a public key to paste into the agent's settings in Okta and asks for the agent's client ID. The private key never leaves Claude. Part 2 covers that setup.
+This is also where Claude stops being just an app that users sign in to. For the steps that follow, Claude must be registered as an AI agent in Okta, linked to its SSO app, and authenticate with a key pair. With OIDC, the agent shares the SSO app's client ID. With SAML, the agent gets a client ID of its own. Either way, when an admin sets up the first MCP server for auto-connect, Claude provides a public key to paste into the agent's settings in Okta and asks for the agent's client ID. The private key never leaves Claude. Part 2 covers that setup.
 
 ## Step 2 (SAML only): Trade the assertion for a refresh token
 
@@ -217,7 +217,7 @@ grant_type=urn:ietf:params:oauth:grant-type:token-exchange
 
 The `subject_token` is the base64-encoded `<saml:Assertion>` element on its own, not the whole SAML response around it.
 
-Claude authenticates as the AI agent with a `client_assertion`: a short JWT that Claude builds and signs with the agent's private key, and that Okta verifies with the public key pasted into the agent's settings:
+Claude authenticates as the AI agent with a `client_assertion`: a short JWT that Claude builds and signs with its private key, and that Okta verifies with the public key pasted into the agent's settings:
 
 ```json
 header: { "alg": "RS256", "kid": "claude-xaa-2026-12", "typ": "JWT" }
