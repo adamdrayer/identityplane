@@ -8,7 +8,7 @@ export const SITE = {
   disclosure: 'I am a Principal Solutions Engineer at Okta. This is my personal blog: the views here are my own and are not reviewed or endorsed by Okta.',
   // Hyvor Talk website ID (Console > the website's settings). Not a secret: it ships in every page.
   // Leave 0 to build without comments.
-  hyvorTalkWebsiteId: 0,
+  hyvorTalkWebsiteId: 16994,
 };
 
 export async function publishedPosts() {
