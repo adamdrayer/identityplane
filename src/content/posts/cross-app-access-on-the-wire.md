@@ -138,7 +138,7 @@ Tracker's authorization server never accepts an Okta access token. What it accep
 
 The whole exchange, in order:
 
-<figure style="margin:1.5rem 0;overflow-x:auto"><svg viewBox="0 0 680 542" role="img" aria-labelledby="xaa-seq-title" xmlns="http://www.w3.org/2000/svg" style="width:100%;min-width:560px;height:auto;font-family:var(--sans)"><title id="xaa-seq-title">Sequence: Claude signs in to Okta with SAML, trades the assertion for a refresh token, exchanges it for an ID-JAG, redeems the ID-JAG at Tracker's authorization server for an access token, then calls Tracker's MCP server.</title><defs><marker id="xaa-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker><marker id="xaa-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs><rect x="8" y="76" width="664" height="152" rx="8" style="fill:var(--accent-soft)"/><rect x="8" y="228" width="664" height="220" rx="8" style="fill:var(--accent-soft)"/><line x1="80" y1="56" x2="80" y2="534" style="stroke:var(--rule);stroke-width:1.5"/><rect x="10" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="80" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Claude</text><text x="80" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">client</text><line x1="250" y1="56" x2="250" y2="534" style="stroke:var(--rule);stroke-width:1.5"/><rect x="180" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="250" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Okta</text><text x="250" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">IdP</text><line x1="430" y1="56" x2="430" y2="534" style="stroke:var(--rule);stroke-width:1.5"/><rect x="360" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="430" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Tracker AS</text><text x="430" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">app authorization server</text><line x1="600" y1="56" x2="600" y2="534" style="stroke:var(--rule);stroke-width:1.5"/><rect x="530" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="600" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Tracker MCP</text><text x="600" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">MCP server</text><rect x="540.8" y="80" width="123.2" height="18" rx="9" style="fill:var(--surface);stroke:var(--rule)"/><text x="602.4" y="93" text-anchor="middle" style="fill:var(--muted);font-size:11px;font-family:var(--mono)">once per sign-in</text><rect x="279.5" y="232" width="384.5" height="18" rx="9" style="fill:var(--surface);stroke:var(--rule)"/><text x="471.75" y="245" text-anchor="middle" style="fill:var(--muted);font-size:11px;font-family:var(--mono)">per MCP server, and again when the access token expires</text><line x1="84" y1="112" x2="246" y2="112" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="165.0" y="106" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">1. SAML sign-in</text><line x1="246" y1="146" x2="84" y2="146" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="165.0" y="140" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">SAML assertion</text><line x1="84" y1="180" x2="246" y2="180" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="165.0" y="174" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">2. assertion → refresh token</text><line x1="246" y1="214" x2="84" y2="214" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="165.0" y="208" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">IdP refresh token</text><line x1="84" y1="264" x2="246" y2="264" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="165.0" y="258" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">3. token exchange</text><rect x="199.0" y="286" width="102" height="22" rx="11" style="fill:var(--bg);stroke:var(--accent)"/><text x="250" y="301" text-anchor="middle" style="fill:var(--accent);font-size:11px;font-family:var(--mono)">policy check</text><line x1="246" y1="332" x2="84" y2="332" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="165.0" y="326" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">ID-JAG</text><line x1="84" y1="366" x2="426" y2="366" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="255.0" y="360" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">4. JWT bearer grant (ID-JAG)</text><rect x="368.5" y="388" width="123" height="22" rx="11" style="fill:var(--bg);stroke:var(--accent)"/><text x="430" y="403" text-anchor="middle" style="fill:var(--accent);font-size:11px;font-family:var(--mono)">validate ID-JAG</text><line x1="426" y1="434" x2="84" y2="434" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="255.0" y="428" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">access token</text><line x1="84" y1="468" x2="596" y2="468" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="340.0" y="462" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">5. tools/call + Bearer token</text><line x1="596" y1="502" x2="84" y2="502" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="340.0" y="496" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">result</text></svg></figure>
+<figure style="margin:1.5rem 0;overflow-x:auto"><svg viewBox="0 0 680 508" role="img" aria-labelledby="xaa-seq-title" xmlns="http://www.w3.org/2000/svg" style="width:100%;min-width:560px;height:auto;font-family:var(--sans)"><title id="xaa-seq-title">Sequence: Claude signs in to Okta with SAML or OIDC; with SAML it trades the assertion for a refresh token; it exchanges that or the ID token for an ID-JAG, redeems the ID-JAG at Tracker's authorization server for an access token, then calls Tracker's MCP server.</title><defs><marker id="xaa-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker><marker id="xaa-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs><rect x="8" y="76" width="664" height="152" rx="8" style="fill:var(--accent-soft)"/><rect x="8" y="228" width="664" height="220" rx="8" style="fill:var(--accent-soft)"/><line x1="80" y1="56" x2="80" y2="500" style="stroke:var(--rule);stroke-width:1.5"/><rect x="10" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="80" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Claude</text><text x="80" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">client</text><line x1="250" y1="56" x2="250" y2="500" style="stroke:var(--rule);stroke-width:1.5"/><rect x="180" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="250" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Okta</text><text x="250" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">IdP</text><line x1="430" y1="56" x2="430" y2="500" style="stroke:var(--rule);stroke-width:1.5"/><rect x="360" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="430" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Tracker AS</text><text x="430" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">app authorization server</text><line x1="600" y1="56" x2="600" y2="500" style="stroke:var(--rule);stroke-width:1.5"/><rect x="530" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="600" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Tracker MCP</text><text x="600" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">MCP server</text><rect x="540.8" y="80" width="123.2" height="18" rx="9" style="fill:var(--surface);stroke:var(--rule)"/><text x="602.4" y="93" text-anchor="middle" style="fill:var(--muted);font-size:11px;font-family:var(--mono)">once per sign-in</text><rect x="279.5" y="232" width="384.5" height="18" rx="9" style="fill:var(--surface);stroke:var(--rule)"/><text x="471.75" y="245" text-anchor="middle" style="fill:var(--muted);font-size:11px;font-family:var(--mono)">per MCP server, and again when the access token expires</text><line x1="84" y1="112" x2="246" y2="112" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="165.0" y="106" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">1. SSO sign-in</text><line x1="246" y1="146" x2="84" y2="146" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="165.0" y="140" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">SAML assertion or ID token</text><line x1="84" y1="180" x2="246" y2="180" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="165.0" y="174" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">2. (SAML) → refresh token</text><line x1="246" y1="214" x2="84" y2="214" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="165.0" y="208" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">IdP refresh token</text><line x1="84" y1="264" x2="246" y2="264" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="165.0" y="258" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">3. token exchange</text><rect x="199.0" y="286" width="102" height="22" rx="11" style="fill:var(--bg);stroke:var(--accent)"/><text x="250" y="301" text-anchor="middle" style="fill:var(--accent);font-size:11px;font-family:var(--mono)">policy check</text><line x1="246" y1="332" x2="84" y2="332" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="165.0" y="326" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">ID-JAG</text><line x1="84" y1="366" x2="426" y2="366" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="255.0" y="360" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">4. JWT bearer grant (ID-JAG)</text><line x1="426" y1="400" x2="84" y2="400" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="255.0" y="394" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">access token</text><line x1="84" y1="434" x2="596" y2="434" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="340.0" y="428" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">5. tools/call + Bearer token</text><line x1="596" y1="468" x2="84" y2="468" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="340.0" y="462" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">result</text></svg></figure>
 
 Claude finds Tracker's authorization server just as before, and steps 1 and 2 happen once per sign-in, not once per connector. Steps 3 to 5 repeat for each MCP server, and whenever an access token expires.
 
@@ -167,9 +167,11 @@ Client registration narrows too. For Enterprise-Managed Authorization, Claude's 
 
 Two strings from the discovery matter from here on. Tracker's authorization server's `issuer`, `https://auth.tracker.example`, becomes the ID-JAG's **audience**. The MCP server's own identifier, its `resource`, `https://mcp.tracker.example/mcp`, becomes its **resource**. They are different things, and the protocol keeps them apart on purpose.
 
-## Step 1: The user signs in to Claude with SAML
+## Step 1: The user signs in to Claude with SSO
 
-None of this works unless the user signed in to Claude through the company IdP. SSO between Okta and Claude runs through a SAML app for Claude in Okta (part 2 covers setting it up). Each sign-in leaves Claude with a SAML assertion from Okta, trimmed here to the parts that matter:
+None of this works unless the user signed in to Claude through the company IdP. Claude supports Okta as its SSO provider over either SAML or OIDC, through an app for Claude in Okta (part 2 covers setting it up), and which one you use changes the next step.
+
+With OIDC, sign-in leaves Claude with an ID token from Okta, which Claude uses directly to request ID-JAGs in step 3. With SAML, sign-in leaves Claude with a SAML assertion, trimmed here to the parts that matter:
 
 ```xml
 <saml:Assertion ID="id1797343092" IssueInstant="2026-12-15T13:58:12Z" Version="2.0">
@@ -180,22 +182,24 @@ None of this works unless the user signed in to Claude through the company IdP. 
   </saml:Subject>
   <saml:Conditions NotBefore="2026-12-15T13:53:12Z" NotOnOrAfter="2026-12-15T14:03:12Z">
     <saml:AudienceRestriction>
-      <saml:Audience>0oa9claude1Ex4x7</saml:Audience>
+      <saml:Audience>urn:claude:sso:acme</saml:Audience>
     </saml:AudienceRestriction>
   </saml:Conditions>
   <saml:AuthnStatement AuthnInstant="2026-12-15T13:58:00Z">…</saml:AuthnStatement>
 </saml:Assertion>
 ```
 
-The `Audience`, `0oa9claude1Ex4x7`, is the client ID of Claude's SAML app in Okta.
+The `Audience` is the SP Entity ID that Claude provides during SSO setup. A SAML app in Okta has no OAuth client ID, which matters in a moment.
 
-## Step 2: Trade the SAML assertion for a refresh token
+This is also where Claude stops being just an app that users sign in to. In Okta, Claude is registered as an AI agent, linked to its SSO app, and it authenticates to Okta with a key pair. With OIDC, the agent shares the OIDC app's client ID. With SAML, the agent gets a client ID of its own. Either way, when an admin sets up the first MCP server for auto-connect, Claude provides a public key to paste into the agent's settings in Okta and asks for the agent's client ID. The private key never leaves Claude. Part 2 covers that setup.
+
+## Step 2 (SAML only): Trade the assertion for a refresh token
+
+With OIDC, skip this step: Claude already holds an ID token from sign-in, and sends it as the subject token in step 3.
 
 The SAML assertion only exists for the SSO login and expires within minutes, so Claude doesn't use it to request ID-JAGs. Instead, it exchanges the assertion once, right after sign-in while it's still valid, for an Okta refresh token, and redeems that refresh token for an ID-JAG whenever it needs one (draft section 4.5).
 
-This is the point where Claude stops being just an app that users sign in to. In Okta, Claude is also registered as an AI agent identity, linked to its SAML app so the two share one client ID, and it authenticates with a key pair. When you set up a connector for Enterprise-Managed Authorization, Claude gives you the public key to paste into the agent's settings in Okta, and the private key never leaves Claude. Part 2 covers that setup.
-
-The first exchange is an [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693) token exchange: "here is a token I have, give me a token of a different type."
+The first exchange is an [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693) token exchange: "here is a SAML assertion, give me a token of a different type (a refresh token)."
 
 ```http
 POST /oauth2/v1/token HTTP/1.1
@@ -215,20 +219,18 @@ grant_type=urn:ietf:params:oauth:grant-type:token-exchange
 
 The `subject_token` is the base64-encoded `<saml:Assertion>` element on its own, not the whole SAML response around it.
 
-The client authenticates with a `client_assertion`: a short JWT that Claude builds and signs with its private key, and that Okta verifies with the public key pasted into the agent's settings earlier:
+Claude authenticates as the AI agent with a `client_assertion`: a short JWT that Claude builds and signs with the agent's private key, and that Okta verifies with the public key pasted into the agent's settings:
 
 ```json
 header: { "alg": "RS256", "kid": "claude-xaa-2026-12", "typ": "JWT" }
-claims: { "iss": "0oa9claude1Ex4x7",
-          "sub": "0oa9claude1Ex4x7",
+claims: { "iss": "0oa9claudeAgnt4x7",
+          "sub": "0oa9claudeAgnt4x7",
           "aud": "https://acme.okta.com/oauth2/v1/token",
           "jti": "c41e9a7d-…",
           "iat": 1797343093, "exp": 1797343393 }
 ```
 
-`iss` and `sub` are Claude's client ID in Okta, `aud` is the token endpoint of Okta's org authorization server, and the `kid` must match the key on file.
-
-Separately, before issuing anything, Okta checks that the SAML assertion's `Audience` is that same client ID. Otherwise a client could replay an assertion that was issued to some other SAML app.
+`iss` and `sub` are the AI agent's client ID, the one the admin gave Claude during auto-connect setup. `aud` is the token endpoint of Okta's org authorization server, because it must match the endpoint the assertion is sent to. `kid` tells Okta which of the agent's keys signed it.
 
 ```http
 HTTP/1.1 200 OK
@@ -249,7 +251,7 @@ This refresh token is the long-lived credential in the new model: one per user, 
 
 ## Step 3: Token exchange for an ID-JAG
 
-Now Claude asks Okta for an ID-JAG for Tracker, using the refresh token as evidence that the user still has a valid session with the IdP:
+Now Claude asks Okta for an ID-JAG for Tracker. The subject token is the evidence that the user still has a valid session with the IdP: the refresh token from step 2 with SAML, or the ID token from sign-in with OIDC. Here's the SAML case:
 
 ```http
 POST /oauth2/v1/token HTTP/1.1
@@ -271,19 +273,19 @@ Parameter by parameter:
 
 - **`grant_type`** is token exchange again.
 - **`requested_token_type`** is where it becomes ID-JAG-specific: `urn:ietf:params:oauth:token-type:id-jag`.
-- **`subject_token`** and **`subject_token_type`** carry the refresh token from step 2. An OIDC client would send its ID token here instead, with `subject_token_type` set to `urn:ietf:params:oauth:token-type:id_token`.
+- **`subject_token`** and **`subject_token_type`** carry the refresh token from step 2. With OIDC, they carry the ID token instead, with `subject_token_type` set to `urn:ietf:params:oauth:token-type:id_token`.
 - **`audience`** is the *issuer* of Tracker's authorization server, from discovery. The IdP uses it to look up which app the client is asking for. The draft allows exactly one value; more than one is `invalid_request`.
 - **`resource`** is the MCP server. It's optional in the draft and in the MCP extension, but if present, the MCP extension requires it to be the server's resource identifier from its metadata.
 - **`scope`** is the set of the app's scopes Claude wants. These are Tracker's scope names, not Okta's.
-- **Client authentication** is required. The `client_assertion` is the same kind of signed JWT as in step 2, freshly built. The draft says the IdP MUST authenticate the client and reject the request with `invalid_client` otherwise.
+- **Client authentication** is required. The `client_assertion` is the same kind of signed JWT shown in step 2, freshly built.
 
-**ID-JAGs are only ever issued by Okta's org authorization server** (`https://acme.okta.com/oauth2/v1/token`), **never by a custom authorization server** such as `/oauth2/default`. Both token exchanges in this post, steps 2 and 3, go to the org authorization server. Sending either one to a custom authorization server fails.
+**ID-JAGs are only ever issued by Okta's org authorization server** (`https://acme.okta.com/oauth2/v1/token`), **never by a custom authorization server** such as `/oauth2/default`. Both token exchanges in this post, steps 2 and 3, go to the org authorization server.
 
-This is the moment the enterprise gets its say. Before issuing anything, the IdP checks that the refresh token is its own, bound to this client, unexpired and unrevoked; that the audience is the issuer configured in an app it knows (more below); and that its policy lets this client act for this user toward this app with these scopes (the resource connection).
+This is the moment the enterprise gets its say: Okta issues the ID-JAG only if its policy lets this agent act for this user toward this app with these scopes.
 
-Okta only does this for an audience it knows: Tracker has to be registered in Okta as an app with Cross App Access enabled, with an issuer URL that matches the `audience`, and Claude's AI agent identity needs a resource connection to it. That resource connection is where the policy lives (part 2 covers both, step by step). A resource that the connection doesn't govern is `invalid_target`; scopes the connection doesn't allow are refused.
+Okta only does this for an audience it knows: Tracker has to be registered in Okta as an app with Cross App Access enabled, with an issuer URL that matches the `audience`, and Claude's AI agent identity needs a resource connection to it. That resource connection is where the policy lives (part 2 covers both, step by step).
 
-If everything passes:
+If policy allows it:
 
 ```http
 HTTP/1.1 200 OK
@@ -323,13 +325,13 @@ claims: { "iss": "https://acme.okta.com",
 
 Note the issuer: the org authorization server, `https://acme.okta.com`, with no `/oauth2/...` path. If you've seen an OIDC ID token from Okta, this will look familiar, and that's the point: it's an identity assertion about the same user, from the same issuer, in the same signed JWT format. Here's what's different.
 
-**The `typ` header is `oauth-id-jag+jwt`.** The draft makes this mandatory, and Tracker's authorization server must reject anything else. Without it, an ID-JAG and an ID token would be two JWTs signed by the same keys with overlapping claims, and a sloppy validator could be tricked into accepting one as the other. Explicit typing is the standard defence against that kind of cross-JWT confusion ([RFC 8725](https://datatracker.ietf.org/doc/html/rfc8725), section 3.11).
+**The `typ` header is `oauth-id-jag+jwt`.** The draft makes this mandatory. It marks the token as an ID-JAG, so it can't be mistaken for an ID token, which is signed by the same keys and carries overlapping claims.
 
-**`aud` is Tracker's authorization server, not Claude.** The SAML assertion from step 1 was addressed to Claude. The ID-JAG is addressed to `https://auth.tracker.example`, and its validator must check that `aud` is its own issuer identifier, exactly. An ID-JAG minted for one app is useless at another.
+**`aud` is Tracker's authorization server, not Claude.** The sign-in token from step 1 was addressed to Claude. The ID-JAG is addressed to `https://auth.tracker.example`. An ID-JAG minted for one app is useless at another.
 
 **`resource` narrows it further, to one MCP server.** One authorization server can protect many MCP servers, a production one and a staging one, say. `aud` picks the authorization server; `resource` picks the MCP server behind it. The access token issued in step 4 must be audience-restricted to that resource.
 
-**`client_id` is not Claude's Okta client ID.** This one catches people out. Claude authenticated to Okta as `0oa9claude1Ex4x7`, but the ID-JAG carries the client ID that *Tracker* knows Claude by. Claude typically registers with MCP authorization servers using a [Client ID Metadata Document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so its client ID at Tracker is a URL. When it authenticates with `private_key_jwt`, that URL is `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`. Okta stores that mapping as part of the resource connection (the "external client ID" of the agent in the resource app), and writes it into every ID-JAG it issues for that app. The IdP is translating the client's identity from its own namespace into the app's.
+**`client_id` is not Claude's Okta client ID.** This one catches people out. Claude authenticated to Okta as the AI agent, `0oa9claudeAgnt4x7`, but the ID-JAG carries the client ID that *Tracker* knows Claude by. Claude typically registers with MCP authorization servers using a [Client ID Metadata Document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so its client ID at Tracker is a URL. When it authenticates with `private_key_jwt`, that URL is `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`. Okta stores that mapping as part of the resource connection (the "external client ID" of the agent in the resource app), and writes it into every ID-JAG it issues for that app. The IdP is translating the client's identity from its own namespace into the app's.
 
 **`sub` must mean the same user to the app.** The draft requires the ID-JAG's `sub` to be the same subject identifier the app would receive if the user signed in to it through SSO from the same IdP. That's what lets the app find the account without guessing: it already links `(iss, sub)` to a user from ordinary SSO. `email` is there as a fallback for linking accounts that predate SSO, and the MCP extension describes it that way.
 
@@ -359,20 +361,7 @@ grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
 
 Note there are two JWTs in this request. The `assertion` is the ID-JAG: signed by Okta, about the user. The `client_assertion` is Claude's own `private_key_jwt`: signed by Claude, about Claude, verified against the keys published from Claude's client metadata document. The ID-JAG says who the user is, which client the IdP approved (its `client_id` claim), and for what. The client assertion proves that the client presenting it really is that client.
 
-Tracker's authorization server runs these checks, in the order Claude's connector documentation recommends running them:
-
-1. **Issuer.** `iss` exactly matches an issuer this customer's workspace trusts. Exact means the whole URL, path included. *Checked against:* the trusted issuer that the customer's admin registered in Tracker's settings.
-2. **Keys.** Fetch the issuer's discovery document, confirm its `issuer` matches, and get the signing keys from its `jwks_uri`. Ignore any key or key URL in the JWT header. *Checked against:* `https://acme.okta.com/.well-known/openid-configuration`, which points to `https://acme.okta.com/oauth2/v1/keys`.
-3. **Signature.** Verify it, allowing only expected algorithms (ES256, RS256) and never `none` or an HMAC algorithm. *Checked against:* the key from step 2 whose `kid` matches the JWT header.
-4. **Type.** `typ` is `oauth-id-jag+jwt`. *Checked against:* a fixed value from the draft.
-5. **Audience.** `aud` is this server's own `issuer`, exactly as published. *Checked against:* Tracker's own metadata.
-6. **Client.** The `client_id` claim equals the client that authenticated on this request. *Checked against:* the request's `client_id`, after verifying its `client_assertion` with the keys in Claude's client metadata document.
-7. **Subject.** `sub` is present. *Checked against:* nothing yet; it's used to find the user afterwards.
-8. **Time.** `exp` hasn't passed, `iat` isn't in the future, with a small clock skew allowance. *Checked against:* Tracker's own clock.
-9. **Replay.** This `jti` from this issuer hasn't been seen before. Remember it until it expires. *Checked against:* Tracker's own cache of recently seen `jti` values.
-10. **Resource.** The `resource` claim and the request's `resource` parameter both name one of this app's MCP servers. *Checked against:* the `resource` values Tracker publishes in its MCP servers' Protected Resource Metadata.
-
-Then it maps `(iss, sub)` to a user in that customer's workspace, applies its own authorization on top of the IdP's (the user still needs a seat and the right role in Tracker), and answers:
+Tracker's authorization server validates the ID-JAG against Okta's published signing keys and the issuer this customer registered in Tracker, maps `(iss, sub)` to a user in that customer's workspace, applies its own authorization on top of the IdP's (the user still needs a seat and the right role in Tracker), and answers:
 
 ```http
 HTTP/1.1 200 OK
@@ -391,8 +380,6 @@ That's Tracker's own access token, in Tracker's own format. It may be a JWT or a
 
 What's missing is as important as what's there: **there is no refresh token**. The draft says Tracker's authorization server SHOULD NOT issue one for this grant, and Claude's connector documentation says not to. When the access token expires, Claude goes back to step 3 and asks the IdP for a new ID-JAG, using the same IdP refresh token. Every hour, or whatever lifetime the app chooses, the IdP's policy gets re-evaluated.
 
-Error handling is split cleanly. `invalid_grant` means something about the ID-JAG failed validation and a fresh one might work. `access_denied` means the ID-JAG was fine but the user or client isn't allowed, and asking again won't help.
-
 ## Step 5: Calling the MCP server
 
 From here on, it's ordinary MCP:
@@ -407,7 +394,7 @@ Content-Type: application/json
  "params":{"name":"list_tasks","arguments":{"assignee":"me","status":"open"}}}
 ```
 
-The access token rides in the `Authorization: Bearer` header. The MCP server validates it exactly as it would after an interactive login. It never sees the ID-JAG and doesn't need to know XAA exists. All the new logic sits in Okta and in Tracker's authorization server.
+The access token rides in the `Authorization: Bearer` header. The MCP server handles it exactly as it would after an interactive login. It never sees the ID-JAG and doesn't need to know XAA exists. All the new logic sits in Okta and in Tracker's authorization server.
 
 ## Two kinds of issuer
 
@@ -421,9 +408,9 @@ Reading the wire format closely surfaces some consequences the product pages don
 
 **Revocation is bounded by token lifetimes, not instant.** Remove Dana from the group that the policy keys on, and the next token exchange fails. But Tracker's access token, already issued, stays valid until it expires. The worst case is roughly the access token's remaining lifetime, plus the ID-JAG's lifetime if the app doesn't enforce single-use `jti` (the draft allows an app to accept the same ID-JAG again until it expires). Keeping that window small means asking each app to keep access tokens short-lived and to enforce `jti`. Claude's connector guidance suggests an hour, and requires `jti` replay checks. Compare that with the interactive model, though, where revocation in the IdP did nothing to a refresh token sitting in Claude for months.
 
-**The long-lived credential changes shape.** Claude still needs something long-lived to keep requesting ID-JAGs after the SAML assertion has expired: the IdP refresh token from step 2. So instead of N refresh tokens, one per user per app, scattered across N authorization servers, there's one per user, issued by the IdP and checked against policy on every use. Its lifetime is the IdP's to set, and when it runs out, the user signs in again. That's a real improvement, and it concentrates the risk in one place. That IdP credential, and the client authentication that goes with it, become the thing to protect.
+**The long-lived credential changes shape.** Claude still needs something to keep requesting ID-JAGs after sign-in. With SAML, that's the IdP refresh token from step 2. So instead of N refresh tokens, one per user per app, scattered across N authorization servers, there's one per user, issued by the IdP and checked against policy on every use. Its lifetime is the IdP's to set, and when it runs out, the user signs in again. With OIDC, Claude presents the ID token from sign-in, and Claude's documentation doesn't say how it keeps one current over a long session. That's a real improvement, and it concentrates the risk in one place. That IdP credential, and the client authentication that goes with it, become the thing to protect.
 
-**Client authentication at the app matters more than it looks.** Check 6 compares the `client_id` claim with the client that authenticated. If the app lets Claude in as a public client (its metadata lists `none` as an authentication method and Claude sends just a `client_id`), that check is a string comparison against a publicly known URL, and the ID-JAG is effectively a bearer token for its lifetime. The draft says the app's authorization server MUST reject a request that has neither client authentication nor a sender-constrained ID-JAG. Claude publishes a `confidential_client` metadata document with signing keys for exactly this reason. Apps should require it.
+**Client authentication at the app matters more than it looks.** The ID-JAG's `client_id` claim only means something if the app confirms that the client presenting it really is that client. If the app lets Claude in as a public client (its metadata lists `none` as an authentication method and Claude sends just a `client_id`), that confirmation is a string comparison against a publicly known URL, and the ID-JAG is effectively a bearer token for its lifetime. The draft says the app's authorization server MUST reject a request that has neither client authentication nor a sender-constrained ID-JAG. Claude publishes a `confidential_client` metadata document with signing keys for exactly this reason. Apps should require it.
 
 **The user is the subject. The agent is a client ID.** Nothing in the ID-JAG above says that a model, not Dana, is going to decide which tools to call. The only trace is `client_id`. The draft defines an optional `act` claim for naming an actor separately from the subject, and Okta documents `act` with an `ai_agent` profile in its ID-JAG validation guide, but nothing requires it, and the app's audit log will typically just say "Dana, via Claude." If you want to distinguish agent actions from human ones downstream, check whether your IdP and apps populate and log `act`.
 
@@ -436,13 +423,13 @@ The ID-JAG draft is a working group draft, not an RFC. Version -06 was published
 A few areas to watch:
 
 - **Sender-constrained ID-JAGs.** The draft describes binding the ID-JAG to a DPoP key or an mTLS certificate, so a stolen one can't be redeemed by anyone else. Check that your IdP and apps support it before relying on it.
-- **SAML on the app side.** Step 2 covers a client that signs in with SAML. An app that knows its users by a SAML NameID rather than an OIDC `sub` needs `sub_id` in the ID-JAG, and that part of the draft is newer and less widely implemented.
+- **SAML on the app side.** An app that knows its users by a SAML NameID rather than an OIDC `sub` needs `sub_id` in the ID-JAG, and that part of the draft is newer and less widely implemented.
 - **More identity providers.** Okta is the only IdP that issues ID-JAGs for Claude today. Claude's documentation tells connector builders not to hardcode Okta, and the draft is IdP-neutral.
 - **Actor claims.** `act` exists. Whether IdPs, clients and apps use it consistently is what will decide whether "which agent did this?" has a good answer.
 
 ## Coming in part 2
 
-This post followed the requests. Part 2 follows the admin: creating Claude's SAML app, registering its AI agent identity and key, registering Tracker with Cross App Access enabled, and the resource connection that decides which users get ID-JAGs for which scopes. Then it turns on auto-connect in Claude and checks every step in Okta's System Log.
+This post followed the requests. Part 2 follows the admin: connecting Claude's SSO app, registering its AI agent and key, registering Tracker with Cross App Access enabled, and the resource connection that decides which users get ID-JAGs for which scopes. Then it turns on auto-connect in Claude and checks every step in Okta's System Log.
 
 ## References
 
