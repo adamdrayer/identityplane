@@ -7,13 +7,13 @@ tags: [oauth, xaa, mcp, ai-agents]
 
 ## Without EMA or XAA: one consent screen per user, per MCP server
 
-Most people connect Claude to an MCP server the same way they connect any app to any other app: with plain OAuth. They add the MCP server, get sent to its sign-in page, approve a consent screen, and Claude walks away with tokens for that one user and that one MCP server. Nothing about it involves Enterprise-Managed Authorization (EMA) or Cross-App Access (XAA), and it's worth walking through first, because XAA reuses most of it and only replaces the part in the middle.
+Most people connect Claude to an MCP server the same way they connect any other modern apps together: with plain OAuth. They add the MCP server, get sent to its sign-in page, approve a consent screen, and Claude walks away with tokens for that one user and that one MCP server. Nothing about it involves Enterprise-Managed Authorization (EMA) or Cross-App Access (XAA), and it's worth walking through first, because XAA reuses most of it and only replaces the part in the middle.
 
-Our example is a task tracker. Its MCP server is `https://mcp.tracker.example/mcp`, and the OAuth authorization server that protects it is `https://auth.tracker.example`. Nothing about it needs to be SaaS; any MCP server protected by OAuth works the same way.
+Our example MCP server is a task tracker. Its resource URL is `https://mcp.tracker.example/mcp`, and the OAuth authorization server that protects it is `https://auth.tracker.example`. Nothing about it needs to be SaaS; any MCP server protected by OAuth works the same way.
 
 ### Adding the server
 
-In Claude on the web, desktop or mobile, a user either clicks **Connect** on a connector from the directory or adds a custom connector by pasting the server's URL. In Claude Code, it's one command, followed by a sign-in from inside a session:
+In Claude on the web, desktop or mobile, a user either clicks **Connect** on a pre-built connector from the directory or adds a custom connector by pasting the server's resource URL. In Claude Code, it's one command, followed by a sign-in from inside a session:
 
 ```bash
 claude mcp add --transport http tracker https://mcp.tracker.example/mcp
@@ -23,24 +23,24 @@ claude mcp add --transport http tracker https://mcp.tracker.example/mcp
 /mcp
 ```
 
-This works as-is when the MCP server's authorization server supports CIMD or DCR (more on those below), because Claude Code picks them up from its metadata. When it supports neither, the command also needs the credentials of a pre-registered client.
+This works as-is when the MCP server's authorization server supports CIMD or DCR (more on those below), because Claude picks them up from its metadata. When it supports neither, the command also needs the credentials of a pre-registered client.
 
 Whichever way the MCP server is added, Claude starts with nothing but a URL. Everything else, including which authorization server protects the MCP server and how Claude can register with it, it learns from metadata documents it discovers from that URL.
 
 ### Getting a client ID
 
-Before the MCP server's authorization server will issue anything, it has to know Claude as a client: every authorization request and token request carries a `client_id`. The current MCP authorization spec lists the options in the order a client should try them:
+Before the MCP server's authorization server will issue anything, it has to know Claude as a client: every authorization request and token request to that authorization server carries a `client_id`. The current MCP authorization spec lists the options in the order a client should try them:
 
 1. **A pre-registered client.** Someone created an OAuth client for Claude in the MCP server's authorization server ahead of time: the vendor, for a connector in Claude's directory, or the customer, for a custom connector.
-2. **Client ID Metadata Document** (CIMD). If the MCP server's authorization server says `"client_id_metadata_document_supported": true` in its metadata, Claude's `client_id` is simply a URL, and the authorization server fetches the JSON document at that URL to learn Claude's name and redirect URIs. Claude on the web, desktop and mobile uses `https://claude.ai/oauth/mcp-oauth-client-metadata`; Claude Code has its own, `https://claude.ai/oauth/claude-code-client-metadata`.
-3. **Dynamic Client Registration** ([RFC 7591](https://datatracker.ietf.org/doc/html/rfc7591)). If the metadata lists a `registration_endpoint`, Claude registers itself on the spot and gets a fresh `client_id` back. DCR is on its way out: the 2026-07-28 revision of the MCP spec deprecated it in favor of CIMD, keeping it only for backwards compatibility for at least another year.
+2. **Client ID Metadata Document** (CIMD). If the MCP server's authorization server metadata says `"client_id_metadata_document_supported": true`, the `client_id` is given simply as a URL, and the authorization server fetches the JSON document at that URL to learn the client's name and redirect URIs. Claude on the web, desktop and mobile uses `https://claude.ai/oauth/mcp-oauth-client-metadata`; Claude Code has its own, `https://claude.ai/oauth/claude-code-client-metadata`. A third, `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`, is used when Claude authenticates with `private_key_jwt`; we'll see it later.
+3. **Dynamic Client Registration** ([RFC 7591](https://datatracker.ietf.org/doc/html/rfc7591)). If the metadata lists a `registration_endpoint`, the client registers itself on the spot and gets a fresh `client_id` back. DCR is on its way out: the 2026-07-28 revision of the MCP spec deprecated it in favor of CIMD, keeping it only for backwards compatibility for at least another year.
 4. **Ask the user.** If none of the above works, the user has to supply the client details themselves.
 
-CIMD vs DCR deserves its own post, and will get one. In both cases, Claude gets a client ID on its own and the user never sees it.
+CIMD vs DCR deserves its own post, and will get one. In both cases, Claude gets a client ID to use and the user doesn't need to worry about it.
 
-If the MCP server's authorization server supports neither, the client must be pre-registered: someone creates an OAuth client for Claude in its admin console, with Claude's redirect URI, and gets back a client ID, plus a client secret if the server treats Claude as a confidential client. Then those credentials have to reach Claude in one of two ways. In a Team or Enterprise organization, an admin can enter them once, when setting up the connector for everyone. Otherwise, the user has to have them beforehand and supply them when adding the MCP server.
+If the MCP server's authorization server supports neither, the client must be pre-registered: someone creates an OAuth client for Claude in the app's admin console, with Claude's redirect URI, and gets back a client ID, plus a client secret if the server treats Claude as a confidential client. Then those credentials are made known to Claude in one of two ways. In a Claude Team or Enterprise organization, an admin can enter them once, when setting up the connector for everyone. Otherwise, the user has to have them beforehand and supply them when adding the MCP server.
 
-In Claude Code, they're flags on the same command:
+In Claude Code, they're added as flags on the same command:
 
 ```bash
 claude mcp add --transport http \
@@ -48,17 +48,15 @@ claude mcp add --transport http \
   tracker https://mcp.tracker.example/mcp
 ```
 
-`--client-secret` takes no value on the command line. Claude Code prompts for it with masked input, or reads it from the `MCP_CLIENT_SECRET` environment variable, so it stays out of shell history. Once added, the secret is stored in the macOS keychain, or in a credentials file on other platforms, not in Claude Code's MCP config.
+`--client-secret` takes no value on the command line. Claude Code prompts for it with masked input, or reads it from the `MCP_CLIENT_SECRET` environment variable.
 
 The callback port has to be agreed in advance too. Claude Code receives the authorization code on a loopback address, `http://localhost:8080/callback` here. A pre-registered client must have that exact redirect URI on file, so whoever registers the client and whoever runs the command need to use the same port. Without `--callback-port`, Claude Code picks a random port, which only works with CIMD or DCR.
 
-In Claude on the web, desktop or mobile, the client ID and secret go into the custom connector's advanced settings, and the redirect URI to register is `https://claude.ai/api/mcp/auth_callback`.
-
-One more variation: if the MCP server is listed in Claude's connector directory, its vendor can register a client and give the credentials to Anthropic, and then nobody at the customer ever handles them.
+In Claude on the web, desktop or mobile, the client ID and secret go into the custom connector's advanced settings, and the redirect URI used is `https://claude.ai/api/mcp/auth_callback`.
 
 ### Sign-in and consent
 
-With a client ID, Claude sends the user's browser to the authorization endpoint, using Authorization Code with PKCE:
+Claude's first call to the MCP server, without a token, got a `401 Unauthorized`, and that's how it found the metadata in the first place. Now, with a client ID, Claude sends the user's browser to the authorization endpoint it discovered, using Authorization Code with PKCE:
 
 ```http
 GET /oauth/authorize?response_type=code
@@ -71,11 +69,11 @@ GET /oauth/authorize?response_type=code
 Host: auth.tracker.example
 ```
 
-This is the request from Claude on the web. Claude Code's is the same except for the `client_id` and its loopback `redirect_uri`.
+This is the request from Claude on the web using CIMD. Claude Code's is the same except for the `client_id` and its loopback `redirect_uri`.
 
-The user is redirected to Tracker and signs in, if they don't already have a session there (which may itself mean an SSO trip to the company IdP), then approves the consent screen and is redirected back to Claude with an authorization code. Claude redeems it.
+The user is redirected to Tracker and signs in, if they don't already have a session there (which may itself mean an SSO trip to the company IdP), then approves the consent screen and is then redirected back to Claude with an authorization code. Claude redeems that code for an access token and a refresh token.
 
-Claude's request:
+Claude's token request:
 
 ```http
 POST /oauth/token HTTP/1.1
@@ -107,21 +105,23 @@ Content-Type: application/json
 
 ### What that leaves behind
 
-Claude now holds a refresh token for this user at this server, and uses it to get new access tokens for as long as the server lets it live, often months. Claude Code keeps its copy on the user's machine; Claude on the web keeps it on Anthropic's side. The grant is recorded inside Tracker. The IdP saw, at most, the user signing in to Tracker. It never saw a decision about whether Claude should be allowed in, because it was never asked.
+Claude now holds a refresh token for this user, and uses it to get new access tokens for as long as the server lets it live, often months. The IdP saw, at most, the user signing in to Tracker. It never saw a decision about whether Claude should be allowed in, because it was never asked. So the IdP has no record that Claude can act for this user at Tracker, and no way to stop it.
 
-That's fine for one person. In a company, every employee repeats it for every server, every grant lives in a different admin console, and the identity team that runs SSO has no say in any of it. Cross-App Access is the fix: the IdP, not the user, decides whether Claude gets in, and the consent screen goes away.
+In a company, every employee repeats it for every server, every grant lives in a different place, and the identity team that runs SSO has no say in any of it, or visibility into which agents have access to what. Cross-App Access is the fix: the IdP, not the user, decides whether Claude gets in, and the consent screen goes away.
 
 ## Enterprise-Managed Authorization and Cross-App Access
 
-**Cross-App Access** puts the IdP back in the middle. Claude asks the IdP, not the user, for permission to reach a server on the user's behalf. The IdP checks its policy and, if the answer is yes, hands back a signed, short-lived JWT that Tracker's authorization server accepts in place of an interactive login. That JWT is an **ID-JAG**: an Identity Assertion JWT Authorization Grant.
+**Cross-App Access** puts the IdP back in the middle. Claude asks the IdP, not the user, for permission to reach an MCP server on the user's behalf. The IdP checks its policy and, if the answer is yes, hands back a signed, short-lived JWT that Tracker's authorization server accepts in place of an interactive login. That JWT is an **ID-JAG**: an Identity Assertion JWT Authorization Grant.
 
-The pattern is defined in an IETF OAuth working group draft, [draft-ietf-oauth-identity-assertion-authz-grant](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/) (version -06 at the time of writing). The Model Context Protocol adopted it as the [Enterprise-Managed Authorization extension](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization), and Claude implements that extension for its connectors, with Okta as the first supported identity provider. Okta's product name for the pattern is Cross App Access; MCP calls it Enterprise-Managed Authorization; Claude's admin console calls it **Auto-connect**. Same protocol.
+This pattern is defined in an IETF OAuth working group draft, [draft-ietf-oauth-identity-assertion-authz-grant](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/) (version -06 at the time of writing). The Model Context Protocol adopted it as the [Enterprise-Managed Authorization extension](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization), and Claude implements that extension for its connectors, with Okta as the first supported identity provider. Okta's product name for the pattern is Cross App Access; MCP calls it Enterprise-Managed Authorization; Claude's admin console calls it **Auto-connect**. Same protocol.
 
-An admin sets it up once per connector for the whole organization, and the connectors it covers work in Claude on the web, desktop and mobile and in Claude Code alike. Users never see a consent screen, and never need to know a client ID.
+Okta includes this pattern with standard SSO licensing as [Agent SSO](https://www.okta.com/resources/datasheets/agent-sso/), up to 250 ID-JAGs per user, per app, per month.
 
-One scope note before the details. Everything here is about MCP servers protected by their own authorization servers, like Tracker's: apps outside Okta. An MCP server protected by an Okta custom authorization server is a different setup, where Okta issues the access token itself, and it's out of scope for this post.
+An admin sets it up once per connector for the whole organization, and the connectors work in Claude on the web, desktop and mobile and in Claude Code alike. Users never see a consent screen, and never need to know a client ID.
 
-This is part 1 of 2. It follows the protocol on the wire. Part 2, later this week, walks through configuring the whole thing in Okta and Claude, step by step.
+One scope note before the details. Everything discussed here is about MCP servers protected by their own authorization servers, like Tracker's. An MCP server protected by an Okta custom authorization server in the same tenant that is issuing the ID-JAG is a different setup, where Okta also issues the access token itself for the MCP resource, and it's out of scope for this post.
+
+This article is part 1 of 2. It follows the protocol on the wire. Part 2 walks through configuring the whole thing in Okta and Claude, step by step.
 
 ## The cast
 
