@@ -281,7 +281,7 @@ Parameter by parameter:
 
 This is the moment the enterprise gets its say: Okta issues the ID-JAG only if its policy (the "resource connection" in Okta) lets this agent act for this user toward this app with these scopes.
 
-Okta only does this for an audience it knows: Tracker has to be registered in Okta as an app with Cross App Access enabled, and with an issuer URL that matches the `audience`. Claude's AI agent also needs a resource connection to it. That resource connection is where the policy lives (part 2 of this post covers both, step by step).
+Okta only does this for an audience it knows: Tracker has to be registered in Okta as an app with Cross App Access enabled, and with an issuer URL that matches the `audience` in the ID-JAG request. Claude's AI agent also needs a resource connection to it. That resource connection is where the policy lives (part 2 of this post covers both, step by step).
 
 If policy allows it:
 
@@ -331,13 +331,13 @@ Note the issuer: the org authorization server, `https://acme.okta.com`, with no 
 
 **In this case, `client_id` is not Claude's Okta client ID.** This one sometimes catches people by surprise. Claude authenticated to Okta as the AI agent, `0oa9claudeAgnt4x7`, but the ID-JAG needs to carry the client ID that *Tracker* knows Claude by. Claude typically registers with MCP authorization servers using a [Client ID Metadata Document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so its client ID at Tracker is a URL. When the authentication method is `private_key_jwt`, that URL is `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`. Okta must know this client ID to insert it into the ID-JAG, and it's configured as part of the resource connection (as the "external client ID"). The IdP is translating the client's identity from its own namespace into the app's.
 
-**`sub` must mean the same user, but for the app.** The draft requires the ID-JAG's `sub` to be the same subject identifier the app would receive if the user signed in to it through SSO from the same IdP. That's what lets the app find the account: it already links `(iss, sub)` to a user from an ordinary SSO setup. `email` is there as a fallback for linking accounts that predate SSO, and the MCP extension describes it that way.
+**`sub` must mean the same user, but for the app.** The draft requires the ID-JAG's `sub` to be the same subject identifier the app would receive if the user signed in to it through SSO from the same IdP. That's what lets the app find the account. `email` is there as a fallback for linking accounts that predate SSO, and the MCP extension describes it that way.
 
 **`jti` and a five-minute `exp`.** The ID-JAG is short-lived and carries a unique ID so the receiver can refuse to accept it twice.
 
 **`auth_time` and `amr` travel with it.** The app can see when and how the user actually authenticated, not just that they did. The draft has a section on step-up authentication for when policy wants a fresher or stronger login than the one the subject token reflects.
 
-Optional claims not shown here include `tenant` and `aud_tenant` for multi-tenant issuers and apps, `sub_id` for apps that know their users by a SAML NameID, `authorization_details` for [RFC 9396](https://datatracker.ietf.org/doc/html/rfc9396) rich authorization requests, `cnf` for sender-constrained ID-JAGs, and `act` for naming an actor distinct from the subject, which we'll come back to.
+Optional claims not shown here include `tenant` and `aud_tenant` for multi-tenant issuers and apps, `sub_id` for apps that know their users by a SAML NameID, `authorization_details` for [RFC 9396](https://datatracker.ietf.org/doc/html/rfc9396) rich authorization requests, and `cnf` for sender-constrained ID-JAGs.
 
 ## Step 4: The JWT bearer grant at the app
 
@@ -396,25 +396,21 @@ Content-Type: application/json
 
 The access token is sent in the `Authorization: Bearer` header. The MCP server handles it exactly as it would after an interactive login. It never sees the ID-JAG and doesn't need to know XAA exists. All the new logic sits in Okta and in Tracker's authorization server.
 
-## Two kinds of issuer
+## Two kinds of ID-JAG issuers
 
 Everything above is what Claude calls **IdP-managed** auto-connect: the customer's IdP signs the ID-JAG. Claude also supports a second kind, **Claude-issued**, where Claude itself signs the assertion with an issuer URL unique to the customer's Claude organization. Claude-issued assertions are out of scope for this article, which only covers IdP-managed.
 
 ## What changes for the security team
 
-Reading the wire format closely surfaces some consequences the product pages don't dwell on.
+**The grant record moves.** With interactive OAuth, Dana's grant to Claude is a row on Tracker's connected-apps page. With XAA, the decision is the IdP's policy plus its token log, and the IdP sees token issuance, not the MCP traffic that follows. Access reviews are done against the IdP, not each app.
 
-**The grant record moves.** With interactive OAuth, "Dana granted Claude `tasks.write` on Tracker" is a row in Tracker's connected-apps page. With XAA there is no per-user grant in Tracker at all. The authorization decision is the IdP policy plus its token issuance log. The MCP extension's security considerations put it plainly: the IdP sees token issuance, not the MCP traffic that follows. Access reviews that enumerate grants inside each SaaS app will find less than before, and need to read the IdP's policy and logs instead.
+**Revocation is bounded by token lifetimes.** Remove Dana from the policy and the next token exchange fails, but an access token already issued stays valid until it expires. Short-lived access tokens (Claude's guidance suggests an hour) and single-use `jti` keep that window small. It's still far better than a refresh token sitting in Claude for months. An MCP gateway in front of the servers can close that gap, because it checks each call against the IdP's current decision instead of waiting for tokens to expire.
 
-**Revocation is bounded by token lifetimes, not instant.** Remove Dana from the group that the policy keys on, and the next token exchange fails. But Tracker's access token, already issued, stays valid until it expires. The worst case is roughly the access token's remaining lifetime, plus the ID-JAG's lifetime if the app doesn't enforce single-use `jti` (the draft allows an app to accept the same ID-JAG again until it expires). Keeping that window small means asking each app to keep access tokens short-lived and to enforce `jti`. Claude's connector guidance suggests an hour, and requires `jti` replay checks. Compare that with the interactive model, though, where revocation in the IdP did nothing to a refresh token sitting in Claude for months.
+**The long-lived credential moves to the IdP.** Instead of one refresh token per user per app, scattered across apps, Claude holds one IdP credential per user, checked against policy on every use.
 
-**The long-lived credential changes shape.** Claude still needs something to keep requesting ID-JAGs after sign-in. With SAML, that's the IdP refresh token from step 2. So instead of N refresh tokens, one per user per app, scattered across N authorization servers, there's one per user, issued by the IdP and checked against policy on every use. Its lifetime is the IdP's to set, and when it runs out, the user signs in again. With OIDC, Claude presents the ID token from sign-in, and Claude's documentation doesn't say how it keeps one current over a long session. That's a real improvement, and it concentrates the risk in one place. That IdP credential, and the client authentication that goes with it, become the thing to protect.
+**Apps should treat Claude as a confidential client.** If Tracker lets Claude in as a public client, the ID-JAG's `client_id` is just a well-known URL, and the ID-JAG works as a bearer token for its five minutes. Registering Claude as a confidential client, using Claude's `confidential_client` metadata document and `private_key_jwt`, closes that gap.
 
-**Client authentication at the app matters more than it looks.** The ID-JAG's `client_id` claim only means something if the app confirms that the client presenting it really is that client. If the app lets Claude in as a public client (its metadata lists `none` as an authentication method and Claude sends just a `client_id`), that confirmation is a string comparison against a publicly known URL, and the ID-JAG is effectively a bearer token for its lifetime. The draft says the app's authorization server MUST reject a request that has neither client authentication nor a sender-constrained ID-JAG. Claude publishes a `confidential_client` metadata document with signing keys for exactly this reason. Apps should require it.
-
-**The user is the subject. The agent is a client ID.** Nothing in the ID-JAG above says that a model, not Dana, is going to decide which tools to call. The only trace is `client_id`. The draft defines an optional `act` claim for naming an actor separately from the subject, and Okta documents `act` with an `ai_agent` profile in its ID-JAG validation guide, but nothing requires it, and the app's audit log will typically just say "Dana, via Claude." If you want to distinguish agent actions from human ones downstream, check whether your IdP and apps populate and log `act`.
-
-**Group membership is now an access grant to N apps.** Under consent, each user opted in per app. Under XAA, adding someone to a group grants them every app the policy attaches to that group, with no prompt. Somebody needs to own those groups as access decisions, not just as distribution lists.
+**Group membership is now access.** Adding someone to a group may grant them agentic access to all assigned apps, with no prompt. Those groups need owners who treat them as access decisions.
 
 ## What's still moving
 
@@ -424,8 +420,6 @@ A few areas to watch:
 
 - **Sender-constrained ID-JAGs.** The draft describes binding the ID-JAG to a DPoP key or an mTLS certificate, so a stolen one can't be redeemed by anyone else. Check that your IdP and apps support it before relying on it.
 - **SAML on the app side.** An app that knows its users by a SAML NameID rather than an OIDC `sub` needs `sub_id` in the ID-JAG, and that part of the draft is newer and less widely implemented.
-- **More identity providers.** Okta is the only IdP that issues ID-JAGs for Claude today. Claude's documentation tells connector builders not to hardcode Okta, and the draft is IdP-neutral.
-- **Actor claims.** `act` exists. Whether IdPs, clients and apps use it consistently is what will decide whether "which agent did this?" has a good answer.
 
 ## Coming in part 2
 
