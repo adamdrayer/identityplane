@@ -206,6 +206,26 @@ nav.site-nav a[aria-current='page']::before { content: '> '; color: var(--accent
 
 /* Plain pages (about, 404) */
 .page { max-width: var(--measure); margin: 4rem auto 0; }
+
+/* ---------- Comments (Hyvor Talk, shadow DOM: themed through its CSS variables) ---------- */
+.comments { margin: 5rem 0 0; }
+.comments-note { color: var(--muted); font-size: 0.9rem; }
+hyvor-talk-comments {
+  display: block;
+  min-height: 12rem;
+  font-family: var(--sans);
+  --ht-color-text: var(--fg-2);
+  --ht-color-accent: var(--accent);
+  --ht-color-accent-text: var(--bg);
+  --ht-color-box: var(--surface);
+  --ht-color-box-text: var(--fg);
+  --ht-color-box-text-light: var(--muted);
+  --ht-color-input: var(--bg-2);
+  --ht-box-border: 1px solid var(--rule-2);
+  --ht-box-radius: 12px;
+  --ht-button-radius: 8px;
+  --ht-box-shadow: none;
+}
 .page h1 { font: 700 2.6rem/1.1 var(--display); letter-spacing: -0.035em; margin: 0 0 1.5rem; }
 
 /* ---------- Responsive ---------- */
