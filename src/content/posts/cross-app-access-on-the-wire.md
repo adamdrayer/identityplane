@@ -182,7 +182,7 @@ With OIDC, sign-in leaves Claude with an ID token from Okta, which Claude uses d
   </saml:Subject>
   <saml:Conditions NotBefore="2026-12-15T13:53:12Z" NotOnOrAfter="2026-12-15T14:03:12Z">
     <saml:AudienceRestriction>
-      <saml:Audience>urn:claude:sso:acme</saml:Audience>
+      <saml:Audience>IM80iIH4hHriCycdxXfUnWNvR</saml:Audience>
     </saml:AudienceRestriction>
   </saml:Conditions>
   <saml:AuthnStatement AuthnInstant="2026-12-15T13:58:00Z">…</saml:AuthnStatement>
