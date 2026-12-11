@@ -1,0 +1,35 @@
+---
+// Hyvor Talk comments for one post. Renders nothing until SITE.hyvorTalkWebsiteId is set.
+// - loading="lazy": the embed (and its credit) loads only when a reader scrolls near it.
+// - page-id is the post slug, so a thread survives title or domain changes.
+// - Colours follow the site theme: CSS variables are mapped onto Hyvor's, and the `colors`
+//   attribute tracks the light/dark toggle.
+import { SITE } from '../lib/site';
+
+interface Props {
+  pageId: string;
+  title: string;
+}
+const { pageId, title } = Astro.props;
+const websiteId = SITE.hyvorTalkWebsiteId;
+---
+{websiteId > 0 && (
+  <section class="comments" aria-labelledby="comments-title">
+    <h2 id="comments-title" class="section-label">Comments</h2>
+    <hyvor-talk-comments
+      website-id={String(websiteId)}
+      page-id={pageId}
+      page-title={title}
+      colors="dark"
+      loading="lazy"
+    ></hyvor-talk-comments>
+    <noscript><p class="comments-note">Comments need JavaScript.</p></noscript>
+  </section>
+  <script is:inline async type="module" src="https://talk.hyvor.com/embed/embed.js"></script>
+  <script>
+    const el = document.querySelector('hyvor-talk-comments');
+    const sync = () => el?.setAttribute('colors', document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+    sync();
+    new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  </script>
+)}

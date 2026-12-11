@@ -6,6 +6,9 @@ export const SITE = {
   description: 'Notes on identity security - human, machine and AI-agent identity, written from the protocol up.',
   author: 'Adam Drayer',
   disclosure: 'I am a Principal Solutions Engineer at Okta. This is my personal blog: the views here are my own and are not reviewed or endorsed by Okta.',
+  // Hyvor Talk website ID (Console > the website's settings). Not a secret: it ships in every page.
+  // Leave 0 to build without comments.
+  hyvorTalkWebsiteId: 0,
 };
 
 export async function publishedPosts() {

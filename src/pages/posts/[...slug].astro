@@ -2,6 +2,7 @@
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import CoverArt from '../../components/CoverArt.astro';
+import Comments from '../../components/Comments.astro';
 import { SITE, publishedPosts, formatDate, readingMinutes } from '../../lib/site';
 
 export async function getStaticPaths() {
@@ -46,6 +47,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
     <article class="prose">
       <Content />
     </article>
+    <Comments pageId={post.id} title={title} />
   </div>
 
   <script>
