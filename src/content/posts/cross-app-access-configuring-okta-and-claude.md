@@ -63,7 +63,7 @@ How the agent authenticates to Okta depends on the SSO protocol:
 
 Okta won't issue an ID-JAG for an audience it doesn't know. Tracker has to exist in Okta as an app, with Cross App Access enabled.
 
-In this example, we add Tracker as a custom OIDC or SAML app. If you already have an app for Tracker in Okta, such as the one your users sign in to it with, use that one instead. The same goes for an app in the OIN with the **Cross App Access** functionality indicator, which comes with the issuer and scopes already filled in.
+In this example, we add Tracker as a custom OIDC or SAML app to configure Cross-App Access to the MCP server. In your own setup, you would use the app instance already configured for SSO, assuming you have one. If the app is in the Okta Integration Network (OIN) with the **Cross App Access** functionality indicator, the issuer and scopes for the MCP server will already be filled in. If you don't have an app set up in Okta, then add one from the OIN or create one from scratch.
 
 Then enable XAA:
 
