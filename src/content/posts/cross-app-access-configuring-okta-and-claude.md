@@ -93,7 +93,14 @@ Everything so far describes the parties. The resource connection is the authoriz
 | Resource identifier | `https://mcp.tracker.example/mcp` | The ID-JAG's `resource` |
 | Scopes | Allow specific scopes: `tasks.read` | Narrows what this agent may get, within the app's scope list |
 
-The first field is the one that trips people up. It is *not* the agent's Okta client ID. It's the client ID that Tracker's authorization server knows Claude by, and Okta needs it because it writes that value into every ID-JAG it issues for Tracker. Tracker's setup guide should name it. For a server that registers Claude through a Client ID Metadata Document, it's a URL, and which URL depends on whether Claude authenticates to Tracker as a public client or with `private_key_jwt`.
+The first field is the one that trips people up. It is *not* the agent's Okta client ID. It's the client ID that Tracker's authorization server knows Claude by, and Okta needs it because it writes that value into every ID-JAG it issues for Tracker. Which one you use depends on what Tracker's authorization server supports: the client ID of a client pre-registered in Tracker, a predetermined CIMD URL, or a dynamically created client registration (DCR, which is out of scope here). This tutorial uses CIMD, so the client ID is one of these URLs:
+
+- `https://claude.ai/oauth/mcp-oauth-client-metadata`, when Tracker treats Claude as a public client
+- `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`, when Tracker lists `private_key_jwt` as an authentication method
+
+In step 5, Claude has to be configured to use the same client ID.
+
+No secret or private key goes here: Claude authenticates to Tracker's authorization server itself when it sends the ID-JAG. Okta only needs the client ID to put it in the ID-JAGs it issues under this resource connection.
 
 The scopes field takes one of three forms: **Allow any scope**, **Allow specific scopes** (an allowlist), or **Disallow specific scopes** (a blocklist). An allowlist is the safer default, because a scope Tracker adds later isn't granted until someone decides it should be.
 
@@ -105,17 +112,18 @@ Tracker has to accept ID-JAGs signed by your Okta org. That's done in Tracker's 
 
 Then, in Claude:
 
-1. Go to **Organization settings > Connectors**, open the connector, and on its **Configuration** tab click **Set up** next to **Auto-connect**.
-2. On the **Connect** step, choose **IdP-managed** as the identity source and confirm your Okta connection. With OIDC, there's nothing extra to enter. With SAML, the first time you do this, Claude shows you a public key and asks for the agent's client ID. In Okta:
+1. Go to **Organization settings > Connectors** and add Tracker as a custom connector with its MCP server URL. For client registration, choose **CIMD**. Claude also offers a pre-registered client ID and secret, or DCR, but this tutorial uses CIMD.
+2. Open the connector, and on its **Configuration** tab click **Set up** next to **Auto-connect**.
+3. On the **Connect** step, choose **IdP-managed** as the identity source and confirm your Okta connection. With OIDC, there's nothing extra to enter. With SAML, the first time you do this, Claude shows you a public key and asks for the agent's client ID. In Okta:
     - Open the agent's **Client registration** tab and configure **Public/private key**.
     - Click **Add public key** and paste Claude's public key. (Okta can also fetch keys from a JWKS URI instead.)
     - Copy the agent's **Client ID** into Claude, then **Activate** the registration and the agent itself (**Actions > Activate**).
 
     Claude signs its client assertions with the private key, which never leaves Claude, and Okta verifies them with the public key.
-3. Click **Test connection**. Claude runs the whole flow and shows which step failed, what it sent and received, and the decoded claims of the ID-JAG.
-4. On the **Roles** step, choose which Claude roles get the connector. To pilot with one team, pick only that team's custom role.
-5. On the **Scopes** step, choose the scopes Claude will request. Keep them within what the resource connection allows.
-6. Click **Save & turn on**.
+4. Click **Test connection**. Claude runs the whole flow and shows which step failed, what it sent and received, and the decoded claims of the ID-JAG.
+5. On the **Roles** step, choose which Claude roles get the connector. To pilot with one team, pick only that team's custom role.
+6. On the **Scopes** step, choose the scopes Claude will request. Keep them within what the resource connection allows.
+7. Click **Save & turn on**.
 
 Access is now decided in two places, and both have to say yes: Claude's role selection decides who sees the connector, and Okta's app assignment and resource connection decide who gets an ID-JAG for it.
 
