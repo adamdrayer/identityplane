@@ -44,7 +44,7 @@ If your users already sign in to Claude through Okta, this exists and you can sk
 - **Follow Claude's SSO setup.** In Claude's admin settings, the SSO setup walks you through creating a custom SAML or OIDC app in Okta and connecting it to Claude. For SAML, Claude provides the SP Entity ID, which becomes the `Audience` of every SAML assertion. For OIDC, Okta generates a client ID and client secret that you enter in Claude.
 - **Use the Claude app from the Okta Integration Network (OIN).** Okta's catalog has a prebuilt Claude integration you can add instead of building a custom app.
 
-Assign the users and groups who should be able to sign in to Claude. Who can use Claude at all is decided here; which MCP servers they can reach through it is decided later, by the resource connection.
+Assign the app to any users and groups who should be able to sign in to Claude via SSO. This is the same for any SSO-capable app using Okta. Which MCP servers the users can reach through Claude is controlled separately, by the resource connection in step 5.
 
 ## Step 2: Register Claude as an AI agent
 
