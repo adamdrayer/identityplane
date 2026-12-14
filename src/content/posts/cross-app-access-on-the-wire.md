@@ -187,7 +187,7 @@ With OIDC, the sign-in leaves Claude with an ID token from Okta, which Claude us
 
 The `Audience` is the SP Entity ID that Claude provides during SSO setup. A SAML app in Okta has no OAuth client ID, which matters in a moment.
 
-In either the OIDC or SAML flow, the user is signed in to Claude. For the steps that follow, Claude must be registered as an AI agent in Okta, linked to its SSO app, and authenticate with a key pair. With OIDC, the agent shares the client ID with the SSO app. With SAML, the agent gets a client ID of its own. Either way, when an admin sets up the first MCP server for auto-connect, Claude provides a public key to paste into the agent's settings in Okta and asks for the agent's client ID. The private key never leaves Claude. Part 2 of this blog covers that setup.
+In either the OIDC or SAML flow, the user is signed in to Claude. For the steps that follow, Claude must also be registered as an AI agent in Okta, linked to its SSO app. With OIDC, the agent shares the client ID with the SSO app and authenticates with the same client secret set up for OIDC SSO, so nothing new is needed when the first MCP server is added. With SAML, the agent gets a client ID of its own and authenticates with a key pair: when an admin sets up the first MCP server for auto-connect, Claude provides a public key to paste into the agent's settings in Okta and asks for the agent's client ID. The private key never leaves Claude. Part 2 of this blog covers that setup.
 
 ## Step 2 (SAML only): Trade the assertion for a refresh token
 
@@ -273,7 +273,7 @@ Parameter by parameter:
 - **`audience`** is the *issuer* of Tracker's authorization server, which Claude learned from the metadata discovery it did from the MCP server's resource URL. The IdP uses it to look up which app the client is asking for (more below).
 - **`resource`** is the MCP server. It's optional in the draft and in the MCP extension, but if present, the MCP extension requires it to be the server's resource identifier from its metadata.
 - **`scope`** is the set of scopes Claude wants for the MCP server. These are Tracker's scope names, not Okta's.
-- **Client authentication** is required. The `client_assertion` is the same kind of signed JWT shown in step 2, freshly built.
+- **Client authentication** is required. With SAML, the `client_assertion` is the same kind of signed JWT shown in step 2, freshly built. With OIDC, Claude authenticates with the client secret instead.
 
 **ID-JAGs are only ever issued by Okta's org authorization server** (`https://acme.okta.com/oauth2/v1/token`), **never by a custom authorization server** such as `/oauth2/default`. Both token exchanges in this post, steps 2 and 3, go to the org authorization server. Sending either one to a custom authorization server fails.
 
