@@ -44,40 +44,26 @@ If your users already sign in to Claude through Okta, this exists and you can sk
 - **Follow Claude's SSO setup.** In Claude's admin settings, the SSO setup walks you through creating a custom SAML or OIDC app in Okta and connecting it to Claude. For SAML, Claude provides the SP Entity ID, which becomes the `Audience` of every SAML assertion. For OIDC, Okta generates a client ID and client secret that you enter in Claude.
 - **Use the Claude app from the Okta Integration Network (OIN).** Okta's catalog has a prebuilt Claude integration you can add instead of building a custom app.
 
-Assign the app to any users and groups who should be able to sign in to Claude via SSO. This is the same for any SSO-capable app using Okta. Which MCP servers the users can reach through Claude is controlled separately, by the resource connection in step 5.
+Assign the app to any users and groups who should be able to sign in to Claude via SSO. This is the same for any SSO-capable app using Okta. Which MCP servers the users can reach through Claude is controlled separately, by the resource connection in step 4.
 
 ## Step 2: Register Claude as an AI agent
 
-SSO alone isn't enough to get an ID-JAG. Okta issues one only when there's a delegation relationship between the Okta client and the resource, and that relationship, the "resource connection" in step 5, uses the AI agent identity as its principal, not the SSO app. So Claude needs to be registered as an AI agent, linked to its SSO app.
+SSO alone isn't enough to get an ID-JAG. Okta issues one only when there's a delegation relationship between the Okta client and the resource, and that relationship, the "resource connection" in step 4, uses the AI agent identity as its principal, not the SSO app. So Claude needs to be registered as an AI agent, linked to its SSO app.
 
 1. Go to **Directory > AI Agents** and click **Register AI agent**. (You can also start from the Claude app itself: open it, go to its **Machine Assignments** tab, choose the **Resources** tile, and click **Register AI agent**.)
 2. Under **Profile**, give it a name and description, such as "Claude".
 3. Under **User access and authentication**, choose **Select an existing app** and pick Claude's SSO app from step 1.
 
-What the link means depends on the SSO protocol:
+How the agent authenticates to Okta depends on the SSO protocol:
 
-- **OIDC:** the agent shares the client ID with the SSO app and authenticates with the same client secret set up for OIDC SSO. Claude already has both, so there's nothing new to give it. Skip step 3.
-- **SAML:** a SAML app has no OAuth client ID, so the agent gets a client ID of its own, and it authenticates with a key pair instead of a secret. Step 3 sets that up.
+- **OIDC:** the agent shares the client ID with the SSO app and authenticates with the same client secret. Claude already knows both from the SSO setup, so there's nothing more to configure. Activate the agent now: **Actions > Activate**.
+- **SAML:** a SAML app has no OAuth client ID, so the agent gets a client ID of its own and authenticates with `private_key_jwt`, using a key pair. You'll set that up and activate the agent in step 5, when you add the first MCP server for auto-connect.
 
-The agent shows up with a `STAGED` status until you activate it.
-
-## Step 3 (SAML only): Give the agent Claude's public key
-
-With SAML, Claude authenticates to Okta's token endpoint with `private_key_jwt`: it signs a short client assertion with its private key, and Okta verifies it with the matching public key. Okta only ever holds the public half, and the agent's client ID becomes `iss` and `sub` in that client assertion.
-
-1. In Claude, start the auto-connect setup for the first connector (step 6 below covers where). For an IdP-managed setup with SAML, Claude shows you the public key to register in Okta and asks for the agent's client ID.
-2. In Okta, open the agent's **Client registration** tab and configure **Public/private key**.
-3. Click **Add public key** and paste Claude's public key. (Okta can also fetch keys from a JWKS URI instead.)
-4. Copy the agent's **Client ID** into Claude's setup, then **Activate** the registration.
-5. Activate the agent itself: **Actions > Activate**.
-
-With OIDC, activate the agent (**Actions > Activate**) and move on.
-
-## Step 4: Register Tracker and enable Cross App Access
+## Step 3: Register Tracker and enable Cross App Access
 
 Okta won't issue an ID-JAG for an audience it doesn't know. Tracker has to exist in Okta as an app, with Cross App Access enabled.
 
-If Tracker is in the OIN with the **Cross App Access** functionality indicator, add it from the catalog: the vendor has already filled in the issuer and scopes. Otherwise, create a custom OIDC or SAML app to represent it. If your users also sign in to Tracker through Okta, use that same app.
+In this example, we add Tracker as a custom OIDC or SAML app. If you already have an app for Tracker in Okta, such as the one your users sign in to it with, use that one instead. The same goes for an app in the OIN with the **Cross App Access** functionality indicator, which comes with the issuer and scopes already filled in.
 
 Then enable XAA:
 
@@ -93,7 +79,7 @@ Then enable XAA:
 
 The Issuer URL has to match exactly, trailing slash included.
 
-## Step 5: The resource connection
+## Step 4: The resource connection
 
 Everything so far describes the parties. The resource connection is the authorization decision: it says that this agent may get ID-JAGs for this app, and with which scopes.
 
@@ -113,14 +99,19 @@ The scopes field takes one of three forms: **Allow any scope**, **Allow specific
 
 Together, Tracker's app and the resource connection are Okta's policy for this flow: Okta issues an ID-JAG only if the `audience` matches an app with XAA enabled, the agent has an authorized resource connection to it, the scopes are allowed, and the user is still assigned to Claude's SSO app. Every ID-JAG request goes to the org authorization server, `https://acme.okta.com/oauth2/v1/token`; a custom authorization server never issues one.
 
-## Step 6: Trust Okta in Tracker, then turn on auto-connect in Claude
+## Step 5: Trust Okta in Tracker, then turn on auto-connect in Claude
 
-Tracker has to accept ID-JAGs signed by your Okta org. That's done in Tracker's own admin settings, following its setup guide (or through express admin setup, if Tracker supports it): turn on Enterprise-Managed Authorization for your workspace and register `https://acme.okta.com` as a trusted issuer. If Tracker gave you a tenant ID, it's the same value you entered as Audience/Tenant ID in step 4.
+Tracker has to accept ID-JAGs signed by your Okta org. That's done in Tracker's own admin settings, following its setup guide (or through express admin setup, if Tracker supports it): turn on Enterprise-Managed Authorization for your workspace and register `https://acme.okta.com` as a trusted issuer. If Tracker gave you a tenant ID, it's the same value you entered as Audience/Tenant ID in step 3.
 
 Then, in Claude:
 
 1. Go to **Organization settings > Connectors**, open the connector, and on its **Configuration** tab click **Set up** next to **Auto-connect**.
-2. On the **Connect** step, choose **IdP-managed** as the identity source and confirm your Okta connection. With SAML, the first time you do this, Claude gives you the public key for step 3 and asks for the agent's client ID. With OIDC, there's nothing extra to enter.
+2. On the **Connect** step, choose **IdP-managed** as the identity source and confirm your Okta connection. With OIDC, there's nothing extra to enter. With SAML, the first time you do this, Claude shows you a public key and asks for the agent's client ID. In Okta:
+    - Open the agent's **Client registration** tab and configure **Public/private key**.
+    - Click **Add public key** and paste Claude's public key. (Okta can also fetch keys from a JWKS URI instead.)
+    - Copy the agent's **Client ID** into Claude, then **Activate** the registration and the agent itself (**Actions > Activate**).
+
+    Claude signs its client assertions with the private key, which never leaves Claude, and Okta verifies them with the public key.
 3. Click **Test connection**. Claude runs the whole flow and shows which step failed, what it sent and received, and the decoded claims of the ID-JAG.
 4. On the **Roles** step, choose which Claude roles get the connector. To pilot with one team, pick only that team's custom role.
 5. On the **Scopes** step, choose the scopes Claude will request. Keep them within what the resource connection allows.
@@ -128,7 +119,7 @@ Then, in Claude:
 
 Access is now decided in two places, and both have to say yes: Claude's role selection decides who sees the connector, and Okta's app assignment and resource connection decide who gets an ID-JAG for it.
 
-## Step 7: Verify it in the System Log
+## Step 6: Verify it in the System Log
 
 Okta's System Log records each token request from Claude's agent, which makes it the best place to confirm the flow is doing what you expect. After a user signs in to Claude and uses the connector, you should see:
 
