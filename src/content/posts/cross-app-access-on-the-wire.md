@@ -117,7 +117,7 @@ Okta includes this pattern with standard SSO licensing as [Agent SSO](https://ww
 
 An admin sets this up once per connector for the whole organization, and the connectors work in Claude on the web, desktop and mobile and in Claude Code alike. Users never see a consent screen, and never need to know a client ID.
 
-One scope note before the details. Everything discussed here is about MCP servers protected by their own authorization servers, like Tracker's. An MCP server protected by an Okta custom authorization server in the same tenant that is issuing the ID-JAG is a different setup, and it's out of scope for this post.
+One scope note before the details. Everything discussed here is about MCP servers protected by their own authorization servers, like Tracker's. An MCP server protected by an Okta custom authorization server in the same tenant that is issuing the ID-JAG is a different setup, and it's out of scope for this post. This article also doesn't cover express admin setup, where an admin clicks **Connect** in Claude's auto-connect setup and Claude registers the trusted issuer with the app's authorization server for them. To configure your authorization server for express admin setup, see [Claude's documentation](https://claude.com/docs/connectors/building/enterprise-managed-auth#support-express-admin-setup).
 
 This article is part 1 of 2. It follows the protocol on the wire. Part 2 walks through configuring the whole thing in Okta and Claude, step by step.
 
