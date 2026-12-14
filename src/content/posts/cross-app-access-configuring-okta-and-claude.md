@@ -56,7 +56,7 @@ SSO alone isn't enough to get an ID-JAG. Okta issues one only when there's a del
 
 How the agent authenticates to Okta depends on the SSO protocol:
 
-- **OIDC:** the agent shares the client ID with the SSO app and authenticates with the same client secret. Claude already knows both from the SSO setup, so there's nothing more to configure. Activate the agent now: **Actions > Activate**.
+- **OIDC:** the agent shares the client ID with the SSO app and authenticates with the same client secret (`client_secret_basic`). Claude already knows both from the SSO setup, so there's nothing more to configure. Activate the agent now: **Actions > Activate**.
 - **SAML:** a SAML app has no OAuth client ID, so the agent gets a client ID of its own and authenticates with `private_key_jwt`, using a key pair. You'll set that up and activate the agent in step 5, when you add the first MCP server for auto-connect.
 
 ## Step 3: Register Tracker and enable Cross App Access
@@ -95,8 +95,10 @@ Everything so far describes the parties. The resource connection is the authoriz
 
 The first field is the one that trips people up. It is *not* the agent's Okta client ID. It's the client ID that Tracker's authorization server knows Claude by, and Okta needs it because it writes that value into every ID-JAG it issues for Tracker. Which one you use depends on what Tracker's authorization server supports: the client ID of a client pre-registered in Tracker, a predetermined CIMD URL, or a dynamically created client registration (DCR, which is out of scope here). This tutorial uses CIMD, so the client ID is one of these URLs:
 
-- `https://claude.ai/oauth/mcp-oauth-client-metadata`, when Tracker treats Claude as a public client
-- `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`, when Tracker lists `private_key_jwt` as an authentication method
+- `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`, when Tracker's authorization server lists `private_key_jwt` in its metadata. Claude then authenticates to Tracker with `private_key_jwt`, and Tracker verifies it with the public keys at the `jwks_uri` in that document. This is the recommended setup.
+- `https://claude.ai/oauth/mcp-oauth-client-metadata`, when it doesn't, and Claude acts as a public client
+
+If Tracker adds or removes `private_key_jwt` later, Claude's client ID changes, so update the resource connection to match.
 
 In step 5, Claude has to be configured to use the same client ID.
 

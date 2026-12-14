@@ -273,7 +273,7 @@ Parameter by parameter:
 - **`audience`** is the *issuer* of Tracker's authorization server, which Claude learned from the metadata discovery it did from the MCP server's resource URL. The IdP uses it to look up which app the client is asking for (more below).
 - **`resource`** is the MCP server. It's optional in the draft and in the MCP extension, but if present, the MCP extension requires it to be the server's resource identifier from its metadata.
 - **`scope`** is the set of scopes Claude wants for the MCP server. These are Tracker's scope names, not Okta's.
-- **Client authentication** is required. With SAML, the `client_assertion` is the same kind of signed JWT shown in step 2, freshly built. With OIDC, Claude authenticates with the client secret instead.
+- **Client authentication** is required. With SAML, the `client_assertion` is the same kind of signed JWT shown in step 2, freshly built. With OIDC, Claude authenticates with the SSO app's client secret (`client_secret_basic`) instead.
 
 **ID-JAGs are only ever issued by Okta's org authorization server** (`https://acme.okta.com/oauth2/v1/token`), **never by a custom authorization server** such as `/oauth2/default`. Both token exchanges in this post, steps 2 and 3, go to the org authorization server. Sending either one to a custom authorization server fails.
 
@@ -327,7 +327,7 @@ Note the issuer: the org authorization server, `https://acme.okta.com`, with no 
 
 **`resource` narrows it further, to one MCP server.** One authorization server can protect many MCP servers, a production one and a staging one, say. `aud` picks the authorization server; `resource` picks the MCP server behind it. It's optional, but if present, the access token issued in step 4 must be audience-restricted to that resource.
 
-**In this case, `client_id` is not Claude's Okta client ID.** This one sometimes catches people by surprise. Claude authenticated to Okta as the AI agent, `0oa9claudeAgnt4x7`, but the ID-JAG needs to carry the client ID that *Tracker* knows Claude by. Claude typically registers with MCP authorization servers using a [Client ID Metadata Document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so its client ID at Tracker is a URL. When the authentication method is `private_key_jwt`, that URL is `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`. Okta must know this client ID to insert it into the ID-JAG, and it's configured as part of the resource connection (as the "external client ID"). The IdP is translating the client's identity from its own namespace into the app's.
+**In this case, `client_id` is not Claude's Okta client ID.** This one sometimes catches people by surprise. Claude authenticated to Okta as the AI agent, `0oa9claudeAgnt4x7`, but the ID-JAG needs to carry the client ID that *Tracker* knows Claude by. Claude typically registers with MCP authorization servers using a [Client ID Metadata Document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so its client ID at Tracker is a URL. When the app's authorization server lists `private_key_jwt` in its metadata, as Tracker's does, Claude authenticates with it, and that URL is `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`. Otherwise, it's the public `https://claude.ai/oauth/mcp-oauth-client-metadata`. Okta must know this client ID to insert it into the ID-JAG, and it's configured as part of the resource connection (as the "external client ID"). The IdP is translating the client's identity from its own namespace into the app's.
 
 **`sub` must mean the same user, but for the app.** The draft requires the ID-JAG's `sub` to be the same subject identifier the app would receive if the user signed in to it through SSO from the same IdP. That's what lets the app find the account. `email` is there as a fallback for linking accounts that predate SSO, and the MCP extension describes it that way.
 
@@ -355,7 +355,7 @@ grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
 &client_assertion=eyJhbGciOiJFUzI1NiIs…
 ```
 
-Note there are two JWTs in this request. The `assertion` is the ID-JAG: signed by Okta, about the user. The `client_assertion` is yet another JWT, signed with Claude's own private key (`private_key_jwt`). It's about Claude, verified against the keys published from Claude's client metadata document. The ID-JAG says who the user is, which Tracker client the IdP approved (its `client_id` claim), and for what scopes. The client assertion proves that the client presenting it really is that client, known to Tracker.
+Note there are two JWTs in this request. The `assertion` is the ID-JAG: signed by Okta, about the user. The `client_assertion` is yet another JWT, signed with Claude's own private key (`private_key_jwt`). It's about Claude, verified against the public keys at the `jwks_uri` in Claude's `confidential_client` metadata document. The ID-JAG says who the user is, which Tracker client the IdP approved (its `client_id` claim), and for what scopes. The client assertion proves that the client presenting it really is that client, known to Tracker.
 
 Tracker's authorization server validates that the ID-JAG came from a trusted issuer (Okta) and is properly signed with Okta's keys. It checks other claims in the ID-JAG, such as `aud` and `resource`, and that the client assertion is signed with Claude's private key and carries the right claims too.
 
@@ -406,7 +406,7 @@ Everything above is what Claude calls **IdP-managed** auto-connect: the customer
 
 **The long-lived credential moves to the IdP.** Instead of one refresh token per user per app, scattered across apps, Claude holds one IdP credential per user, checked against IdP policy on every use.
 
-**Apps should treat Claude as a confidential client.** If Tracker lets Claude in as a public client, the ID-JAG's `client_id` is just a well-known URL, and the ID-JAG works as a bearer token for its five minutes. Registering Claude as a confidential client, using Claude's `confidential_client` metadata document and `private_key_jwt`, closes that gap.
+**Apps should treat Claude as a confidential client.** If Tracker lets Claude in as a public client, the ID-JAG's `client_id` is just a well-known URL, and the ID-JAG works as a bearer token for its five minutes. Claude uses `private_key_jwt` whenever the app's authorization server lists it, so apps should list it and require it on the JWT bearer grant. That closes the gap.
 
 **Group membership is now access.** Adding someone to a group may grant them agentic access to all assigned apps, with no prompt. Those groups need owners who treat them as access decisions.
 
