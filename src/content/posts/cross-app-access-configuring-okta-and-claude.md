@@ -48,7 +48,7 @@ Assign the app to any users and groups who should be able to sign in to Claude v
 
 ## Step 2: Register Claude as an AI agent
 
-Plain SSO stops at sign-in. To exchange a token for an ID-JAG, Claude needs an OAuth client identity in Okta, and that's what the AI agent is.
+SSO alone isn't enough to get an ID-JAG. Okta issues one only when there's a delegation relationship between the Okta client and the resource, and that relationship, the "resource connection" in step 5, uses the AI agent identity as its principal, not the SSO app. So Claude needs to be registered as an AI agent, linked to its SSO app.
 
 1. Go to **Directory > AI Agents** and click **Register AI agent**. (You can also start from the Claude app itself: open it, go to its **Machine Assignments** tab, choose the **Resources** tile, and click **Register AI agent**.)
 2. Under **Profile**, give it a name and description, such as "Claude".
