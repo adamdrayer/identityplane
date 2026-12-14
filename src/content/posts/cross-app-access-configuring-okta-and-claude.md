@@ -163,4 +163,4 @@ The third one repeats on Tracker's access token lifetime, typically hourly, for 
 
 - Okta: [Configure an AI agent-to-app connection with Cross App Access](https://developer.okta.com/docs/guides/xaa-agent-to-app/main/), [Request an ID-JAG for a SAML requesting app](https://developer.okta.com/docs/guides/xaa-request-token-ex/saml2/main/), [Validate an ID-JAG](https://developer.okta.com/docs/guides/xaa-validate-id-jag/main/)
 - Claude: [Authorize MCP connectors for your entire organization](https://support.claude.com/en/articles/15537633-authorize-mcp-connectors-for-your-entire-organization) (admins) and [Enterprise Managed Auth for connectors](https://claude.com/docs/connectors/building/enterprise-managed-auth) (connector builders)
-- [Part 1: Cross-App Access on the wire](/posts/cross-app-access-on-the-wire/)
+- [Part 1: Cross-App Access for MCP](/posts/cross-app-access-on-the-wire/)

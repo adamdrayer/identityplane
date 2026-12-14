@@ -1,6 +1,6 @@
 ---
-title: "Cross-App Access on the wire: how Claude reaches your apps without a consent screen"
-description: "A request-by-request walk through Enterprise-Managed Authorization for MCP: token exchange at the IdP, the ID-JAG it returns, and the JWT bearer grant that turns it into an access token."
+title: "Cross-App Access for MCP: how Claude gets tokens without a consent screen"
+description: "A request-by-request walk-through of Enterprise-Managed Authorization for MCP: token exchange at the IdP, the ID-JAG it returns, and the JWT bearer grant that turns it into an access token."
 date: 2026-12-15
 tags: [oauth, xaa, mcp, ai-agents]
 ---
@@ -9,7 +9,7 @@ tags: [oauth, xaa, mcp, ai-agents]
 
 Most people connect Claude to an MCP server the same way they connect any other modern apps together: with plain OAuth. They add the MCP server, get sent to its sign-in page, approve a consent screen, and Claude walks away with tokens for that one user and that one MCP server. Nothing about it involves Enterprise-Managed Authorization (EMA) or Cross-App Access (XAA). It's worth walking through this pattern first, because XAA reuses most of it and only replaces the part in the middle.
 
-Our example MCP server is a task tracker. Its resource URL is `https://mcp.tracker.example/mcp`, and the OAuth authorization server that protects it is `https://auth.tracker.example`. Nothing about it needs to be SaaS; any MCP server protected by OAuth works the same way.
+Our example MCP server is a task tracker. Its resource URL is `https://mcp.tracker.example/mcp`, and the OAuth authorization server that protects it is `https://auth.tracker.example`.
 
 ### Adding the server
 
@@ -23,22 +23,20 @@ claude mcp add --transport http tracker https://mcp.tracker.example/mcp
 /mcp
 ```
 
-This works as-is when the MCP server's authorization server supports CIMD or DCR (more on those below), because Claude picks them up from its metadata. When it supports neither, the command also needs the credentials of a pre-registered client.
+This works as-is when the MCP server's authorization server supports CIMD or DCR (more on those below), because Claude doesn't need to know the client ID in advance. When it supports neither, the command also needs the credentials of a pre-registered client.
 
-Whichever way the MCP server is added, Claude starts with nothing but a URL. Everything else, including which authorization server protects the MCP server and how Claude can register with it, it learns from metadata documents it discovers from that URL.
+Whichever way the MCP server is added, Claude starts with a single URL for the resource. Everything else, including which authorization server protects the MCP server and how Claude can register with it, it learns from metadata documents it discovers from that URL.
 
 ### Getting a client ID
 
-Before the MCP server's authorization server will issue anything, it has to know Claude as a client: every authorization request and token request to that authorization server carries a `client_id`. The current MCP authorization spec lists the options in the order a client should try them:
+Before the MCP server's authorization server will issue anything, it has to know Claude as a client: every authorization request and token request to that authorization server carries a `client_id`. The MCP authorization spec lists four ways to get one, in the order a client should try them. Options 1 and 4 need a client created ahead of time in the authorization server; 2 and 3 don't.
 
-1. **A pre-registered client.** Someone created an OAuth client for Claude in the MCP server's authorization server ahead of time: the vendor, for a connector in Claude's directory, or the customer, for a custom connector.
-2. **Client ID Metadata Document** (CIMD). If the MCP server's authorization server metadata says `"client_id_metadata_document_supported": true`, the `client_id` is given simply as a URL, and the authorization server fetches the JSON document at that URL to learn the client's name and redirect URIs.
-3. **Dynamic Client Registration** ([RFC 7591](https://datatracker.ietf.org/doc/html/rfc7591)). If the metadata lists a `registration_endpoint`, the client registers itself on the spot and gets a fresh `client_id` back. Note: DCR is on its way out: the 2026-07-28 revision of the MCP spec deprecated it in favor of CIMD, keeping it only for backwards compatibility for at least another year.
-4. **Ask the user.** If none of the above works, the user has to supply the client details themselves.
+1. **Pre-registered and already known to Claude.** Someone created an OAuth client for Claude in the authorization server, and its details are already stored with the connector in Claude's directory. This is the usual case for a vendor's pre-built connector.
+2. **Client ID Metadata Document** (CIMD). If the authorization server metadata says `"client_id_metadata_document_supported": true`, the `client_id` is simply a URL, and the authorization server fetches the JSON document at that URL to learn the client's name and redirect URIs.
+3. **Dynamic Client Registration** ([RFC 7591](https://datatracker.ietf.org/doc/html/rfc7591)). If the metadata lists a `registration_endpoint`, Claude registers itself on the spot and gets a fresh `client_id` back. Note that DCR is on its way out: the 2026-07-28 revision of the MCP spec deprecated it in favor of CIMD, keeping it only for backwards compatibility for at least another year.
+4. **Pre-registered and supplied by the customer.** If the authorization server supports neither CIMD nor DCR, someone creates an OAuth client for Claude in the app's admin console, with Claude's redirect URI, and gets back a client ID, plus a client secret if the server treats Claude as a confidential client. This is the most common case for a new custom connector Claude has no details for. In a Claude Team or Enterprise organization, an admin enters the credentials once for everyone; otherwise, the user supplies them when adding the MCP server.
 
-We will use CIMD in this article, but technical details on CIMD and DCR deserve their own post, and will get one. In both cases, Claude gets a client ID to use and the user doesn't need to worry about it.
-
-If the MCP server's authorization server supports neither CIMD nor DCR, the client must be pre-registered: someone creates an OAuth client for Claude in the app's admin console, with Claude's redirect URI, and gets back a client ID, plus a client secret if the server treats Claude as a confidential client. Then those credentials are made known to Claude in one of two ways. In a Claude Team or Enterprise organization, an admin can enter them once, when setting up the connector for everyone. Otherwise, the user has to have them beforehand and supply them when adding the MCP server.
+We will use CIMD in this article, but technical details on CIMD and DCR deserve their own post, and will get one. In both cases, Claude gets a client ID and the user doesn't need to worry about it or know it in advance.
 
 In Claude Code, they're added as flags on the same command:
 
@@ -56,7 +54,7 @@ In Claude on the web, desktop or mobile, the client ID and secret go into the cu
 
 ### Sign-in and consent
 
-Claude's first call to the MCP server, without a token, gets a `401 Unauthorized`, and that's how it finds the metadata in the first place. Now, with a client ID, Claude sends the user's browser to the authorization endpoint it discovered, using Authorization Code with PKCE:
+Claude's first call to the MCP server, without a token, gets a `401 Unauthorized`. The 401 can point to the MCP server's Protected Resource Metadata, or Claude tries a series of well-known addresses to find it (more on that in an upcoming post on MCP servers). That metadata names the MCP server's authorization server and its scopes. The authorization server's own metadata then lists its endpoints and the client registration and authentication methods it supports. Now, with a client ID from CIMD, DCR or pre-registration, Claude sends the user's browser to the authorization endpoint, using Authorization Code with PKCE:
 
 ```http
 GET /oauth/authorize?response_type=code
@@ -69,7 +67,7 @@ GET /oauth/authorize?response_type=code
 Host: auth.tracker.example
 ```
 
-This is the request from Claude on the web using CIMD. Claude Code's is similar, except it uses a different CIMD `client_id` and its `redirect_uri` is a loopback address.
+This request is from Claude on the web using CIMD. Claude Code's is similar, except it uses a slightly different CIMD `client_id` and its `redirect_uri` is a loopback address.
 
 The user is redirected to Tracker and signs in, if they don't already have a session there (which may itself mean an SSO trip to the company IdP), then approves the consent screen and is then redirected back to Claude with an authorization code. Claude redeems that code for an access token and a refresh token.
 
@@ -105,7 +103,7 @@ Content-Type: application/json
 
 ### What that leaves behind
 
-Claude now holds a refresh token for this user, and uses it to get new access tokens for as long as the server lets it live, often months. The IdP saw, at most, the user signing in to Tracker. It never saw a decision about whether Claude should be allowed in, because it was never asked. So the IdP has no record that Claude can act for this user at Tracker, and no way to stop it.
+Claude now holds a refresh token for this user, and uses it to get new access tokens for as long as the server lets it live, often months. The IdP saw, at most, the user signing in to Tracker. It never saw a decision about whether Claude should be allowed in, because it was never asked. To the IdP, the client was Tracker, not Claude. So the IdP has no record that Claude can act for this user at Tracker, and no way to stop it.
 
 In a company, every employee repeats it for every server, every grant lives in a different place, and the identity team that runs SSO has no say in any of it, and no visibility into which agents have access to what. Cross-App Access is the fix: the IdP, not the user, decides whether Claude gets in, and the consent screen goes away.
 
@@ -140,7 +138,7 @@ The whole exchange, in order:
 
 <figure style="margin:1.5rem 0;overflow-x:auto"><svg viewBox="0 0 680 542" role="img" aria-labelledby="xaa-seq-title" xmlns="http://www.w3.org/2000/svg" style="width:100%;min-width:560px;height:auto;font-family:var(--sans)"><title id="xaa-seq-title">Sequence: Claude signs in to Okta with SAML or OIDC; with SAML it trades the assertion for a refresh token; it exchanges that or the ID token for an ID-JAG, redeems the ID-JAG at Tracker's authorization server for an access token, then calls Tracker's MCP server.</title><defs><marker id="xaa-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker><marker id="xaa-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs><rect x="8" y="76" width="664" height="186" rx="8" style="fill:var(--accent-soft)"/><rect x="8" y="262" width="664" height="220" rx="8" style="fill:var(--accent-soft)"/><line x1="80" y1="56" x2="80" y2="534" style="stroke:var(--rule);stroke-width:1.5"/><rect x="10" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="80" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Claude</text><text x="80" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">client</text><line x1="250" y1="56" x2="250" y2="534" style="stroke:var(--rule);stroke-width:1.5"/><rect x="180" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="250" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Okta</text><text x="250" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">IdP</text><line x1="430" y1="56" x2="430" y2="534" style="stroke:var(--rule);stroke-width:1.5"/><rect x="360" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="430" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Tracker AS</text><text x="430" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">app authorization server</text><line x1="600" y1="56" x2="600" y2="534" style="stroke:var(--rule);stroke-width:1.5"/><rect x="530" y="10" width="140" height="44" rx="8" style="fill:var(--surface);stroke:var(--rule)"/><text x="600" y="30" text-anchor="middle" style="fill:var(--fg);font-size:14px;font-weight:600;font-family:var(--display)">Tracker MCP</text><text x="600" y="45" text-anchor="middle" style="fill:var(--muted);font-size:10.5px">MCP server</text><rect x="540.8" y="80" width="123.2" height="18" rx="9" style="fill:var(--surface);stroke:var(--rule)"/><text x="602.4" y="93" text-anchor="middle" style="fill:var(--muted);font-size:11px;font-family:var(--mono)">once per sign-in</text><rect x="279.5" y="266" width="384.5" height="18" rx="9" style="fill:var(--surface);stroke:var(--rule)"/><text x="471.75" y="279" text-anchor="middle" style="fill:var(--muted);font-size:11px;font-family:var(--mono)">per MCP server, and again when the access token expires</text><line x1="84" y1="112" x2="246" y2="112" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="165.0" y="106" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">1. SSO sign-in</text><line x1="246" y1="146" x2="84" y2="146" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="165.0" y="140" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">SAML assertion or ID token</text><line x1="84" y1="180" x2="246" y2="180" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="165.0" y="174" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">2. assertion → refresh token</text><rect x="110.5" y="202" width="109" height="22" rx="11" style="fill:var(--bg);stroke:var(--accent)"/><text x="165" y="217" text-anchor="middle" style="fill:var(--accent);font-size:11px;font-family:var(--mono)">SAML SSO only</text><line x1="246" y1="248" x2="84" y2="248" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="165.0" y="242" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">IdP refresh token</text><line x1="84" y1="298" x2="246" y2="298" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="165.0" y="292" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">3. token exchange</text><rect x="199.0" y="320" width="102" height="22" rx="11" style="fill:var(--bg);stroke:var(--accent)"/><text x="250" y="335" text-anchor="middle" style="fill:var(--accent);font-size:11px;font-family:var(--mono)">policy check</text><line x1="246" y1="366" x2="84" y2="366" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="165.0" y="360" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">ID-JAG</text><line x1="84" y1="400" x2="426" y2="400" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="255.0" y="394" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">4. JWT bearer grant (ID-JAG)</text><line x1="426" y1="434" x2="84" y2="434" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="255.0" y="428" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">access token</text><line x1="84" y1="468" x2="596" y2="468" style="stroke:var(--accent);stroke-width:1.6;" marker-end="url(#xaa-arr)"/><text x="340.0" y="462" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">5. tools/call + Bearer token</text><line x1="596" y1="502" x2="84" y2="502" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4;" marker-end="url(#xaa-arr2)"/><text x="340.0" y="496" text-anchor="middle" style="fill:var(--fg);font-size:12px;font-family:var(--mono)">result</text></svg></figure>
 
-Steps 1 and 2 happen once per sign-in, not once per connector. Steps 3 to 5 repeat for each MCP server, and whenever an access token expires.
+Steps 1 and 2 happen once per sign-in, not once per connector. Steps 3 to 5 repeat for each MCP server, and whenever an access token expires. Note that SSO to Claude can use either SAML or OIDC. With SAML, there's an extra step (step 2) to exchange the assertion for an OAuth refresh token.
 
 Whether or not an authorization server accepts ID-JAGs is advertised in its metadata, at `/.well-known/oauth-authorization-server`:
 
@@ -189,7 +187,7 @@ With OIDC, the sign-in leaves Claude with an ID token from Okta, which Claude us
 
 The `Audience` is the SP Entity ID that Claude provides during SSO setup. A SAML app in Okta has no OAuth client ID, which matters in a moment.
 
-This is also where Claude stops being just an app that users sign in to. For the steps that follow, Claude must be registered as an AI agent in Okta, linked to its SSO app, and authenticate with a key pair. With OIDC, the agent shares the SSO app's client ID. With SAML, the agent gets a client ID of its own. Either way, when an admin sets up the first MCP server for auto-connect, Claude provides a public key to paste into the agent's settings in Okta and asks for the agent's client ID. The private key never leaves Claude. Part 2 covers that setup.
+In either the OIDC or SAML flow, the user is signed in to Claude. For the steps that follow, Claude must be registered as an AI agent in Okta, linked to its SSO app, and authenticate with a key pair. With OIDC, the agent shares the client ID with the SSO app. With SAML, the agent gets a client ID of its own. Either way, when an admin sets up the first MCP server for auto-connect, Claude provides a public key to paste into the agent's settings in Okta and asks for the agent's client ID. The private key never leaves Claude. Part 2 of this blog covers that setup.
 
 ## Step 2 (SAML only): Trade the assertion for a refresh token
 
