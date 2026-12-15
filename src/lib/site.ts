@@ -11,8 +11,12 @@ export const SITE = {
   hyvorTalkWebsiteId: 16994,
 };
 
+// PR preview builds set PREVIEW_DRAFTS=1 so draft posts can be reviewed before they're published.
+// Production builds (main) never include drafts.
+const showDrafts = process.env.PREVIEW_DRAFTS === '1';
+
 export async function publishedPosts() {
-  const posts = await getCollection('posts', ({ data }) => !data.draft);
+  const posts = await getCollection('posts', ({ data }) => showDrafts || !data.draft);
   return posts.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 }
 
