@@ -119,7 +119,7 @@ An admin sets this up once per connector for the whole organization, and the con
 
 One scope note before the details. Everything discussed here is about MCP servers protected by their own authorization servers, like Tracker's. An MCP server protected by an Okta custom authorization server in the same tenant that is issuing the ID-JAG is a different setup, and it's out of scope for this post. This article also doesn't cover express admin setup, where an admin clicks **Connect** in Claude's auto-connect setup and Claude registers the trusted issuer with the app's authorization server for them. To configure your authorization server for express admin setup, see [Claude's documentation](https://claude.com/docs/connectors/building/enterprise-managed-auth#support-express-admin-setup).
 
-This article is part 1 of 2. It follows the protocol on the wire. Part 2 walks through configuring the whole thing in Okta and Claude, step by step.
+This article is part 1 of 2. It follows the protocol on the wire. [Part 2](/posts/cross-app-access-configuring-okta-and-claude/) walks through configuring the whole thing in Okta and Claude, step by step.
 
 ## The cast
 
@@ -423,9 +423,9 @@ A few areas to watch:
 - **Sender-constrained ID-JAGs.** The draft describes binding the ID-JAG to a DPoP key or an mTLS certificate, so a stolen one can't be redeemed by anyone else. Check that your IdP and apps support it before relying on it.
 - **SAML on the app side.** An app that knows its users by a SAML NameID rather than an OIDC `sub` needs `sub_id` in the ID-JAG, and that part of the draft is newer and less widely implemented.
 
-## Coming in part 2
+## Part 2
 
-This post followed the requests and responses. Part 2 follows the admin: connecting Claude's SSO app, registering its AI agent and key in Okta, registering Tracker with Cross App Access enabled, and the resource connection that decides which users get ID-JAGs for which scopes. Then it turns on auto-connect in Claude and checks every step in Okta's System Log.
+This post followed the requests and responses. [Part 2](/posts/cross-app-access-configuring-okta-and-claude/) follows the admin: connecting Claude's SSO app, registering its AI agent and key in Okta, registering Tracker with Cross App Access enabled, and the resource connection that decides which users get ID-JAGs for which scopes. Then it turns on auto-connect in Claude and checks every step in Okta's System Log.
 
 ## References
 

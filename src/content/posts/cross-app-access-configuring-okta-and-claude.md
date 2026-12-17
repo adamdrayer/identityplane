@@ -3,12 +3,11 @@ title: "Cross-App Access for MCP, part 2: configuring Okta and Claude end to end
 description: "Every object you create in Okta and Claude to make Enterprise-Managed Authorization work, for SAML or OIDC sign-in, and which field ends up in which request or token claim."
 date: 2026-12-17
 tags: [oauth, xaa, mcp, okta, ai-agents]
-draft: true
 ---
 
 ## Where part 1 left off
 
-[Part 1](/posts/cross-app-access-on-the-wire/) followed Enterprise-Managed Authorization (EMA) on the wire: the user signs in to Claude with SAML or OIDC, Claude exchanges the ID token (OIDC) or a refresh token traded for the SAML assertion (SAML) for an ID-JAG, and redeems the ID-JAG at the MCP server's own authorization server for an access token. This post builds the same setup from the admin's side, in the order you'd actually do it, and ties every field you fill in back to the request or token claim it ends up in.
+[Part 1](/posts/cross-app-access-on-the-wire/) followed Enterprise-Managed Authorization (EMA) on the wire: the user signs in to Claude with SAML or OIDC, Claude exchanges the ID token (OIDC) or a refresh token (from SAML assertion) for an ID-JAG, and redeems the ID-JAG at the MCP server's own authorization server for an access token. This post builds the same setup from the admin's side, in the order you'd actually do it, and ties every field you fill in back to the request or token claim it ends up in.
 
 We'll keep part 1's example: a task tracker whose MCP server is `https://mcp.tracker.example/mcp`, protected by its own authorization server, `https://auth.tracker.example`. The Okta org is `https://acme.okta.com`.
 
@@ -18,31 +17,31 @@ You'll need:
 
 - **Claude on a Team or Enterprise plan**, and an Owner or Primary Owner to set up auto-connect.
 - **An Okta org with super admin access.**
-- **An MCP server that supports Enterprise-Managed Authorization.** Its vendor's setup guide should tell you three things you'll need below: its authorization server's issuer URL, the scopes it offers, and the client ID it knows Claude by.
+- **An MCP server that supports Enterprise-Managed Authorization.** Its authorization server should support CIMD (preferred), or you pre-register an OAuth client for Claude and know its client ID and secret. DCR also works but isn't covered here, since it's being phased out. You'll also need the authorization server's issuer URL and the scopes it offers.
 
 Two limits are worth knowing up front.
 
-**This is for MCP servers outside Okta.** Everything here assumes the MCP server has its own authorization server, like Tracker's. An MCP server protected by an Okta custom authorization server in the same tenant is a different setup, and it's out of scope. So is express admin setup, where Claude registers the trusted issuer with the app for you; see [Claude's documentation](https://claude.com/docs/connectors/building/enterprise-managed-auth#support-express-admin-setup) for that.
+**This is for MCP servers outside Okta.** Everything here assumes the MCP server has its own authorization server, like Tracker's. An MCP server protected by an Okta custom authorization server in the same tenant is a different setup, and it's out of scope. Express admin setup, where Claude registers the trusted issuer with the app for you, is also out of scope; see [Claude's documentation](https://claude.com/docs/connectors/building/enterprise-managed-auth#support-express-admin-setup) for that.
 
 **Usage is metered.** Okta includes this pattern with standard SSO licensing as [Agent SSO](https://www.okta.com/resources/datasheets/agent-sso/), up to 250 ID-JAGs per user, per app, per month. [Okta for AI Agents](https://www.okta.com/products/govern-ai-agent-identity/) removes this limit and adds many more features.
 
 The objects we'll create, and how they relate:
 
-| Where | Object | Purpose |
+| Object | Where | Purpose |
 |---|---|---|
-| Okta | Claude's SSO app (SAML or OIDC) | SSO into Claude. Produces the SAML assertion or ID token in step 1 of part 1 |
-| Okta | Claude's AI agent | Claude as an OAuth client. Linked to the SSO app. Authenticates with the OIDC app's client secret, or with SAML, its own client ID and Claude's public key |
-| Okta | Tracker's app | Tells Okta that Tracker exists and how to address ID-JAGs to it |
-| Okta | Resource connection | The policy: may this agent get ID-JAGs for Tracker, and with which scopes |
-| Tracker | Trusted issuer | Tells Tracker to accept ID-JAGs signed by `https://acme.okta.com` |
-| Claude | Auto-connect for the connector | Turns the flow on, for chosen roles and scopes |
+| Claude's SSO app (SAML or OIDC) | Okta | SSO into Claude. Produces the SAML assertion or ID token in step 1 |
+| Claude's AI agent | Okta | Claude as an AI Agent identity and OAuth client. This identity is linked to the SSO app and authenticates with the OIDC app's client secret, or in the case of SAML, its own client ID and Claude's private key |
+| Tracker's app | Okta | Tells Okta that Tracker exists and what its issuer URL is |
+| Resource connection | Okta | The policy: authorize this AI Agent to get ID-JAGs for Tracker, what the Tracker client ID is for Claude, and which scopes are allowed |
+| Trusted issuer | Tracker | Tells Tracker to accept ID-JAGs signed by `https://acme.okta.com` |
+| Auto-connect for the connector | Claude | Turns the flow on, for chosen roles and scopes |
 
 ## Step 1: Claude's SSO app
 
 If your users already sign in to Claude through Okta, this exists and you can skip ahead. Claude supports Okta SSO with either SAML or OIDC, and the choice shapes steps 2 and 3. If you're setting it up now, there are two ways:
 
 - **Follow Claude's SSO setup.** In Claude's admin settings, the SSO setup walks you through creating a custom SAML or OIDC app in Okta and connecting it to Claude. For SAML, Claude provides the SP Entity ID, which becomes the `Audience` of every SAML assertion. For OIDC, Okta generates a client ID and client secret that you enter in Claude.
-- **Use the Claude app from the Okta Integration Network (OIN).** Okta's catalog has a prebuilt Claude integration you can add instead of building a custom app.
+- **Use the Claude app from the Okta Integration Network (OIN).** Okta's catalog has a prebuilt Claude integration you can add instead of building a custom app. This uses SAML.
 
 Assign the app to any users and groups who should be able to sign in to Claude via SSO. This is the same for any SSO-capable app using Okta. Which MCP servers the users can reach through Claude is controlled separately, by the resource connection in step 4.
 
@@ -50,14 +49,14 @@ Assign the app to any users and groups who should be able to sign in to Claude v
 
 SSO alone isn't enough to get an ID-JAG. Okta issues one only when there's a delegation relationship between the Okta client and the resource, and that relationship, the "resource connection" in step 4, uses the AI agent identity as its principal, not the SSO app. So Claude needs to be registered as an AI agent, linked to its SSO app.
 
-1. Go to **Directory > AI Agents** and click **Register AI agent**. (You can also start from the Claude app itself: open it, go to its **Machine Assignments** tab, choose the **Resources** tile, and click **Register AI agent**.)
+1. Go to **Directory > AI Agents** and click **Register AI agent**.
 2. Under **Profile**, give it a name and description, such as "Claude".
 3. Under **User access and authentication**, choose **Select an existing app** and pick Claude's SSO app from step 1.
 
 How the agent authenticates to Okta depends on the SSO protocol:
 
 - **OIDC:** the agent shares the client ID with the SSO app and authenticates with the same client secret (`client_secret_basic`). Claude already knows both from the SSO setup, so there's nothing more to configure. Activate the agent now: **Actions > Activate**.
-- **SAML:** a SAML app has no OAuth client ID, so the agent gets a client ID of its own and authenticates with `private_key_jwt`, using a key pair. You'll set that up and activate the agent in step 5, when you add the first MCP server for auto-connect.
+- **SAML:** a SAML app has no OAuth client ID, so the agent gets a client ID of its own and authenticates with `private_key_jwt`, using a key pair. Leave this be for now. You'll set that up and activate the agent in step 5, when you add the first MCP server for auto-connect.
 
 ## Step 3: Register Tracker and enable Cross App Access
 
@@ -95,14 +94,14 @@ Everything so far describes the parties. The resource connection is the authoriz
 
 The first field is the one that trips people up. It is *not* the agent's Okta client ID. It's the client ID that Tracker's authorization server knows Claude by, and Okta needs it because it writes that value into every ID-JAG it issues for Tracker. Which one you use depends on what Tracker's authorization server supports: the client ID of a client pre-registered in Tracker, a predetermined CIMD URL, or a dynamically created client registration (DCR, which is out of scope here). This tutorial uses CIMD, so the client ID is one of these URLs:
 
-- `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`, when Tracker's authorization server lists `private_key_jwt` in its metadata. Claude then authenticates to Tracker with `private_key_jwt`, and Tracker verifies it with the public keys at the `jwks_uri` in that document. This is the recommended setup.
-- `https://claude.ai/oauth/mcp-oauth-client-metadata`, when it doesn't, and Claude acts as a public client
+- `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`, when Tracker's authorization server lists `private_key_jwt` in its metadata. Claude then authenticates to Tracker with `private_key_jwt`, and Tracker verifies it with the public keys at the `jwks_uri` in that document. This is the recommended setup. This isn't the authentication method configured for the AI Agent in Okta. When Tracker supports a confidential client, Claude always authenticates to Tracker with a client assertion signed with its own private key.
+- `https://claude.ai/oauth/mcp-oauth-client-metadata`, when `private_key_jwt` is not supported, and Claude acts as a public client
 
 If Tracker adds or removes `private_key_jwt` later, Claude's client ID changes, so update the resource connection to match.
 
 In step 5, Claude has to be configured to use the same client ID.
 
-No secret or private key goes here: Claude authenticates to Tracker's authorization server itself when it sends the ID-JAG. Okta only needs the client ID to put it in the ID-JAGs it issues under this resource connection.
+No secret or private key goes in the resource connection: Claude authenticates to Tracker's authorization server itself when it sends the ID-JAG. Okta only needs the client ID to put it in the ID-JAGs it issues.
 
 The scopes field takes one of three forms: **Allow any scope**, **Allow specific scopes** (an allowlist), or **Disallow specific scopes** (a blocklist). An allowlist is the safer default, because a scope Tracker adds later isn't granted until someone decides it should be.
 
@@ -110,13 +109,13 @@ Together, Tracker's app and the resource connection are Okta's policy for this f
 
 ## Step 5: Trust Okta in Tracker, then turn on auto-connect in Claude
 
-Tracker has to accept ID-JAGs signed by your Okta org. That's done in Tracker's own admin settings, following its setup guide (or through express admin setup, if Tracker supports it): turn on Enterprise-Managed Authorization for your workspace and register `https://acme.okta.com` as a trusted issuer. If Tracker gave you a tenant ID, it's the same value you entered as Audience/Tenant ID in step 3.
+Tracker has to accept ID-JAGs signed by your Okta org. That's done in Tracker's own admin settings, following its setup guide (or through express admin setup, if Tracker supports it): turn on Enterprise-Managed Authorization for your workspace and register `https://acme.okta.com` as a trusted issuer. If Tracker doesn't support CIMD, also create an OAuth client for Claude in Tracker with the redirect URI `https://claude.ai/api/mcp/auth_callback`. Enter its client ID and secret when you add the connector below, and use that client ID in the resource connection. If Tracker gave you a tenant ID, it's the same value you entered as Audience/Tenant ID in step 3.
 
 Then, in Claude:
 
-1. Go to **Organization settings > Connectors** and add Tracker as a custom connector with its MCP server URL. For client registration, choose **CIMD**. Claude also offers a pre-registered client ID and secret, or DCR, but this tutorial uses CIMD.
+1. Go to **Organization settings > Connectors** and add Tracker as a custom connector with its MCP server URL. For client registration, choose **CIMD** if supported by Tracker. Claude also offers a pre-registered client ID and secret, or DCR, but this tutorial uses CIMD.
 2. Open the connector, and on its **Configuration** tab click **Set up** next to **Auto-connect**.
-3. On the **Connect** step, choose **IdP-managed** as the identity source and confirm your Okta connection. With OIDC, there's nothing extra to enter. With SAML, the first time you do this, Claude shows you a public key and asks for the agent's client ID. In Okta:
+3. On the **Connect** step, choose **IdP-managed** as the identity source and confirm your Okta connection. With OIDC, there's nothing extra to enter. With SAML, the first time you do this, Claude's setup instructions show you a public key and ask for the agent's client ID. In Okta:
     - Open the agent's **Client registration** tab and configure **Public/private key**.
     - Click **Add public key** and paste Claude's public key. (Okta can also fetch keys from a JWKS URI instead.)
     - Copy the agent's **Client ID** into Claude, then **Activate** the registration and the agent itself (**Actions > Activate**).
@@ -143,11 +142,11 @@ The last one repeats on Tracker's access token lifetime, typically hourly, for a
 
 | Symptom | Likely cause |
 |---|---|
-| `invalid_client` at Okta | With SAML, Claude's public key isn't registered on the agent, the registration isn't active, or Claude has the wrong agent client ID. With OIDC, the SSO app's client secret was rotated without updating Claude |
+| `invalid_client` at Okta | Claude's public key isn't registered on the agent (SAML), the AI Agent isn't active, Claude has the wrong client ID for the AI Agent in Okta, or the SSO app's client secret was rotated without updating Claude (OIDC) |
 | Subject token rejected | The refresh token (SAML) or ID token (OIDC) expired, and the user needs to sign in again |
 | Error about `requested_token_type` | The request went to a custom authorization server. ID-JAGs come only from the org authorization server |
 | `invalid_target` | The `audience` doesn't match the app's Issuer URL, or the `resource` doesn't match the connection's resource identifier |
-| `invalid_grant` at Tracker | Tracker doesn't trust `https://acme.okta.com` as an issuer, or the ID-JAG's `client_id` doesn't match the client Claude used at Tracker |
+| `invalid_grant` at Tracker | Tracker doesn't trust `https://acme.okta.com` as an issuer, or the ID-JAG's `client_id` doesn't match the client Claude uses at Tracker |
 | `access_denied` at Tracker | The ID-JAG was valid, but the user has no account or seat in that Tracker workspace |
 
 ## References
