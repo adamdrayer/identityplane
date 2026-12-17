@@ -3,7 +3,6 @@ title: "Cross-App Access for MCP, part 2: configuring Okta and Claude end to end
 description: "Every object you create in Okta and Claude to make Enterprise-Managed Authorization work, for SAML or OIDC sign-in, and which field ends up in which request or token claim."
 date: 2026-12-17
 tags: [oauth, xaa, mcp, okta, ai-agents]
-draft: true
 ---
 
 ## Where part 1 left off
