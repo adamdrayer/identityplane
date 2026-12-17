@@ -115,7 +115,7 @@ Then, in Claude:
 
 1. Go to **Organization settings > Connectors** and add Tracker as a custom connector with its MCP server URL. For client registration, choose **CIMD** if supported by Tracker. Claude also offers a pre-registered client ID and secret, or DCR, but this tutorial uses CIMD.
 2. Open the connector, and on its **Configuration** tab click **Set up** next to **Auto-connect**.
-3. On the **Connect** step, choose **IdP-managed** as the identity source and confirm your Okta connection. With OIDC, there's nothing extra to enter. With SAML, the first time you do this, Claude shows you a public key and asks for the agent's client ID. In Okta:
+3. On the **Connect** step, choose **IdP-managed** as the identity source and confirm your Okta connection. With OIDC, there's nothing extra to enter. With SAML, the first time you do this, Claude's setup instructions show you a public key and ask for the agent's client ID. In Okta:
     - Open the agent's **Client registration** tab and configure **Public/private key**.
     - Click **Add public key** and paste Claude's public key. (Okta can also fetch keys from a JWKS URI instead.)
     - Copy the agent's **Client ID** into Claude, then **Activate** the registration and the agent itself (**Actions > Activate**).
