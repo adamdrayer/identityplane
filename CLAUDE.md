@@ -7,7 +7,13 @@ Public blog on identity security: human, machine and AI-agent identity. Astro st
   (`SITE.disclosure` in src/lib/site.ts: shown in the footer, on About, and in each post's byline). Never remove it,
   and never write a post as if it were official Okta content.
 - Publish only by pull request. Adam merges to publish; never push to `main`.
-- Posts written by Adam are converted faithfully: no rewording. Fix only what breaks the build, and say so in the PR.
+- Posts and passages written by Adam are converted faithfully: no rewording unless he authorizes editing. Fix only what
+  breaks the build, and say so in the PR. AI-generated drafts he asks to have refined are open to revision.
+
+## Editorial process
+Claude drafts and revises; ChatGPT reviews. The shared process is imported here, and `AGENTS.md` points ChatGPT to it:
+
+@EDITORIAL.md
 
 ## Writing a post
 See POSTING.md. In short: one file `src/content/posts/<slug>.md`, front matter `title`, `description` (≤220 chars),
