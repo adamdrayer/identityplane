@@ -2,7 +2,3 @@ node_modules/
 dist/
 .astro/
 .DS_Store
-
-# Briefs and review logs are private (see EDITORIAL.md). Only the blank templates belong here.
-/editorial/*
-!/editorial/_template/
