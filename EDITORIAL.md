@@ -15,17 +15,18 @@ How articles for The Identity Plane are written and reviewed. Claude and ChatGPT
 | File | Holds | Written by |
 | --- | --- | --- |
 | `src/content/posts/<slug>.md` | The authoritative article | Claude |
-| `editorial/<slug>/brief.md` | Audience, thesis, scope, outline, Adam's preferences for this piece | Claude, from Adam's direction |
-| `editorial/<slug>/review.md` | Findings, sources, responses, open questions | ChatGPT's findings and closures; Claude's responses |
+| `<slug>/brief.md`, private repo | Audience, thesis, scope, outline, Adam's preferences for this piece | Claude, from Adam's direction |
+| `<slug>/review.md`, private repo | Findings, sources, responses, open questions | ChatGPT's findings and closures; Claude's responses |
 
-Start both editorial files from `editorial/_template/`. They live on the article's branch and merge with it.
+The article lives here. Briefs and review logs live in the private repository `adamdrayer/identityplane-editorial`,
+committed to its `main` branch. Start them from the blank templates in `editorial/_template/` here.
 
 If Adam edits a copy somewhere else, such as a shared doc, the brief says so. That copy is authoritative, and review
 pauses, until his edits are back in the repo.
 
-**This repository is public, including its branches and history.** Keep customer details, Okta-internal information,
-private correspondence and undisclosed vulnerability details out of the brief and the review log. Raise those with Adam
-privately.
+**This repository is public, including its branches, history and pull request comments.** Never put a brief, a review log,
+findings or responses in it. Commit messages and pull request text here describe what changed in the article, without
+quoting the review. Even in the private repository, leave out customer details and Okta-internal information.
 
 ## Writing standards
 
@@ -49,7 +50,7 @@ privately.
 
 A round is one ChatGPT review plus Claude's response. Adam triggers each handoff.
 
-1. Claude commits an outline (in the brief) or a draft (the article) and gives Adam the full commit SHA.
+1. Claude commits an outline (in the brief) or a draft (the article) and gives Adam the repository and full commit SHA.
 2. ChatGPT reviews that exact commit and records numbered findings (`R1-1`, `R1-2`, ...).
 3. Claude answers every finding: fixed, with the commit, or disagreed, with the reason and evidence.
 4. ChatGPT checks the revision and closes what is resolved. This check opens the next round if anything remains.
@@ -73,12 +74,11 @@ except where Adam has ruled on it.
 
 ### Recording a review
 
-Every review names the assistant, the full SHA, and exactly what was covered. A review of the opening is not a review of
+Every review names the assistant, the repository, the full SHA, and exactly what was covered. A review of the opening is not a review of
 the article, so list the sections not yet reviewed.
 
-- Commits that touch only `review.md` don't make a review out of date. Any later change to the article does, for the
-  text that changed.
-- If ChatGPT can't write to the repository, Adam passes its review to Claude, who records it word for word and notes
+- Any later change to the article makes a review out of date for the text that changed.
+- If ChatGPT can't read or write the private repository, Adam passes its review to Claude, who records it word for word and notes
   "recorded by Claude".
 - Never claim the other assistant approved something unless a review recorded here says so. Both assistants may act
   through Adam's GitHub account, so a GitHub approval, commit or comment doesn't show who reviewed.
@@ -96,18 +96,19 @@ ChatGPT records completion in `review.md` with the SHA. Then stop: leftover sugg
 ## Publishing
 
 Editorial completion is not permission to publish. Merging to `main` publishes immediately, whatever the `date` field
-says. Neither assistant merges, enables auto-merge or pushes to `main`. Adam merges, or explicitly authorizes it for
+says. In this repository, neither assistant merges, enables auto-merge or pushes to `main`. Adam merges, or explicitly authorizes it for
 that article. Check the preview and the `date` field first.
 
 ## Handoff messages
 
 To ChatGPT:
 
-> Review `<file>` in adamdrayer/identityplane at commit `<full SHA>`, branch `<branch>`. Follow AGENTS.md and
-> EDITORIAL.md. This is round `<n>`, covering `<whole article or sections>`. Record findings in
-> `editorial/<slug>/review.md`, or give me the text in that format if you can't write to the repo.
+> Review `<file>` in `<repository>` at commit `<full SHA>`, branch `<branch>`. Follow AGENTS.md and
+> EDITORIAL.md in adamdrayer/identityplane. This is round `<n>`, covering `<whole article or sections>`. Record findings in
+> `<slug>/review.md` in adamdrayer/identityplane-editorial, or give me the text in that format if you can't write there.
+> Don't post findings on the public repo.
 
 To Claude:
 
-> ChatGPT finished round `<n>` on `<slug>`. Its review is `<in review.md at commit SHA / pasted below>`. Respond to each
+> ChatGPT finished round `<n>` on `<slug>`. Its review is `<in the private repo at commit SHA / pasted below>`. Respond to each
 > finding and give me the new commit SHA.

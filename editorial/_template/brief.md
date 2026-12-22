@@ -1,6 +1,6 @@
 # Brief: <title>
 
-- **Article**: `src/content/posts/<slug>.md`
+- **Article**: `src/content/posts/<slug>.md` in adamdrayer/identityplane
 - **Pull request**: #<n>
 - **Origin**: <AI-generated draft, open to revision | supplied by Adam, wording protected | mixed>
 - **Authoritative copy**: <this repo | link, while Adam edits elsewhere>
@@ -19,7 +19,7 @@ Out:
 
 ## Adam's preferences
 
-<Only what he has said, and only what can be public.>
+<Only what he has said.>
 
 ## Protected passages
 

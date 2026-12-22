@@ -6,7 +6,7 @@
 ## Round 1
 
 - **Reviewer**: ChatGPT <model, if known>
-- **Commit**: `<full SHA>`
+- **Commit**: `<repository>` at `<full SHA>`
 - **Covered**: <whole article | named sections>
 - **Date**: <YYYY-MM-DD>
 - **Recorded by**: <ChatGPT | Claude, word for word from Adam>

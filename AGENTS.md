@@ -11,8 +11,10 @@ Before any work, open and read both files:
 Don't edit articles in `src/content/posts/`; propose corrections as findings. Don't merge or push to `main`, because
 merging publishes the site.
 
-## Code Review Rules
+## Keep article reviews private
 
-- For changes to articles, review the prose and the technical claims, following `EDITORIAL.md`.
-- Treat an `EDITORIAL.md` blocker as a P1 issue.
-- State the commit SHA and the sections you reviewed. Don't imply that you covered the rest.
+This repository is public. Don't post article findings here as pull request reviews, comments, commits or files. Record
+them where `EDITORIAL.md` says, or give them to Adam in chat. For the same reason, don't run Codex's GitHub code review
+on article pull requests, because it posts publicly.
+
+State the commit SHA and the sections you reviewed. Don't imply that you covered the rest.
